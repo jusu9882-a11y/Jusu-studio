@@ -1,0 +1,36 @@
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "JUSU.Studio.Core", "src\JUSU.Studio.Core\JUSU.Studio.Core.csproj", "{A0118F20-1C11-4A30-8B01-1C5F3A000001}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "JUSU.Studio.Slicer", "src\JUSU.Studio.Slicer\JUSU.Studio.Slicer.csproj", "{A0118F20-1C11-4A30-8B01-1C5F3A000002}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "JUSU.Studio.Rendering", "src\JUSU.Studio.Rendering\JUSU.Studio.Rendering.csproj", "{A0118F20-1C11-4A30-8B01-1C5F3A000003}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "JUSU.Studio.App", "src\JUSU.Studio.App\JUSU.Studio.App.csproj", "{A0118F20-1C11-4A30-8B01-1C5F3A000004}"
+EndProject
+Global
+ GlobalSection(SolutionConfigurationPlatforms) = preSolution
+  Debug|Any CPU = Debug|Any CPU
+  Release|Any CPU = Release|Any CPU
+ EndGlobalSection
+ GlobalSection(ProjectConfigurationPlatforms) = postSolution
+  {A0118F20-1C11-4A30-8B01-1C5F3A000001}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+  {A0118F20-1C11-4A30-8B01-1C5F3A000001}.Debug|Any CPU.Build.0 = Debug|Any CPU
+  {A0118F20-1C11-4A30-8B01-1C5F3A000001}.Release|Any CPU.ActiveCfg = Release|Any CPU
+  {A0118F20-1C11-4A30-8B01-1C5F3A000001}.Release|Any CPU.Build.0 = Release|Any CPU
+  {A0118F20-1C11-4A30-8B01-1C5F3A000002}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+  {A0118F20-1C11-4A30-8B01-1C5F3A000002}.Debug|Any CPU.Build.0 = Debug|Any CPU
+  {A0118F20-1C11-4A30-8B01-1C5F3A000002}.Release|Any CPU.ActiveCfg = Release|Any CPU
+  {A0118F20-1C11-4A30-8B01-1C5F3A000002}.Release|Any CPU.Build.0 = Release|Any CPU
+  {A0118F20-1C11-4A30-8B01-1C5F3A000003}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+  {A0118F20-1C11-4A30-8B01-1C5F3A000003}.Debug|Any CPU.Build.0 = Debug|Any CPU
+  {A0118F20-1C11-4A30-8B01-1C5F3A000003}.Release|Any CPU.ActiveCfg = Release|Any CPU
+  {A0118F20-1C11-4A30-8B01-1C5F3A000003}.Release|Any CPU.Build.0 = Release|Any CPU
+  {A0118F20-1C11-4A30-8B01-1C5F3A000004}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+  {A0118F20-1C11-4A30-8B01-1C5F3A000004}.Debug|Any CPU.Build.0 = Debug|Any CPU
+  {A0118F20-1C11-4A30-8B01-1C5F3A000004}.Release|Any CPU.ActiveCfg = Release|Any CPU
+  {A0118F20-1C11-4A30-8B01-1C5F3A000004}.Release|Any CPU.Build.0 = Release|Any CPU
+ EndGlobalSection
+EndGlobal
