@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>JUSU.Studio.Slicer</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\JUSU.Studio.Core\JUSU.Studio.Core.csproj" />
+  </ItemGroup>
+</Project>
