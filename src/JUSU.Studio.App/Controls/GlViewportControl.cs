@@ -16,7 +16,9 @@ public sealed class GlViewportControl : OpenGlControlBase
     private GL? _gl;
     private uint _program;
     private uint _vao;
-    private uint _vbo;\n    private uint _meshVbo;\n    private int _meshVertexCount;\n    private float[]? _pendingMesh;\n    private readonly List<MeshData> _meshes = [];
+    private uint _vbo;\n    private uint _meshVbo;
+    private uint _meshVao;
+    private readonly List<float> _meshVertices = [];\n    private int _meshVertexCount;\n    private float[]? _pendingMesh;\n    private readonly List<MeshData> _meshes = [];
     private int _yawLocation;
     private int _pitchLocation;
     private int _distanceLocation;
@@ -72,6 +74,7 @@ public sealed class GlViewportControl : OpenGlControlBase
         _program = CreateProgram(_gl, VertexShader, FragmentShader);
         _vao = _gl.GenVertexArray();
         _vbo = _gl.GenBuffer();\n        _meshVbo = _gl.GenBuffer();
+        _meshVao = _gl.GenVertexArray();
 
         _gl.BindVertexArray(_vao);
         _gl.BindBuffer(BufferTargetARB.ArrayBuffer, _vbo);
@@ -88,6 +91,17 @@ public sealed class GlViewportControl : OpenGlControlBase
         _gl.EnableVertexAttribArray(1);
         unsafe { _gl.VertexAttribPointer(1, 3, VertexAttribPointerType.Float, false, stride, (void*)(3 * sizeof(float))); }
 
+        _gl.BindVertexArray(_meshVao);
+        _gl.BindBuffer(BufferTargetARB.ArrayBuffer, _meshVbo);
+        _gl.EnableVertexAttribArray(0);
+        _gl.EnableVertexAttribArray(1);
+        unsafe
+        {
+            _gl.VertexAttribPointer(0, 3, VertexAttribPointerType.Float, false, 6 * sizeof(float), (void*)0);
+            _gl.VertexAttribPointer(1, 3, VertexAttribPointerType.Float, false, 6 * sizeof(float), (void*)(3 * sizeof(float)));
+        }
+        _gl.BindVertexArray(_vao);
+
         _yawLocation = _gl.GetUniformLocation(_program, "uYaw");
         _pitchLocation = _gl.GetUniformLocation(_program, "uPitch");
         _distanceLocation = _gl.GetUniformLocation(_program, "uDistance");
@@ -98,6 +112,7 @@ public sealed class GlViewportControl : OpenGlControlBase
     {
         if (_gl is null) return;
         _gl.DeleteBuffer(_vbo);\n        _gl.DeleteBuffer(_meshVbo);
+        _gl.DeleteVertexArray(_meshVao);
         _gl.DeleteVertexArray(_vao);
         _gl.DeleteProgram(_program);
         _gl.Dispose();
@@ -107,7 +122,7 @@ public sealed class GlViewportControl : OpenGlControlBase
     protected override void OnOpenGlLost()
     {
         _gl = null;
-        _program = _vao = _vbo = _meshVbo = 0;
+        _program = _vao = _vbo = _meshVbo = _meshVao = 0;
     }
 
     protected override void OnOpenGlRender(GlInterface gl, int fb)
@@ -165,7 +180,8 @@ public sealed class GlViewportControl : OpenGlControlBase
         e.Handled = true;
     }
 
-    public void AddCube()\n    {\n        var mesh = PrimitiveFactory.CreateCube();\n        _meshes.Add(mesh);\n        var data = new List<float>(mesh.Vertices.Count * 6);\n        foreach (var p in mesh.Vertices)\n        {\n            data.Add(p.X); data.Add(p.Y); data.Add(p.Z);\n            data.Add(0.28f); data.Add(0.68f); data.Add(0.88f);\n        }\n        _pendingMesh = data.ToArray();\n        RequestNextFrameRendering();\n    }\n\n    private void UploadMesh(float[] vertices)\n    {\n        if (_gl is null) return;\n        _gl.BindBuffer(BufferTargetARB.ArrayBuffer, _meshVbo);\n        unsafe\n        {\n            fixed (float* data = vertices)\n                _gl.BufferData(BufferTargetARB.ArrayBuffer, (nuint)(vertices.Length * sizeof(float)), data, BufferUsageARB.StaticDraw);\n        }\n        _meshVertexCount = vertices.Length / 6;\n    }\n\n    private static uint CreateProgram(GL gl, string vertexSource, string fragmentSource)
+    public void AddCube()\n    {\n        var mesh = PrimitiveFactory.CreateCube();\n        _meshes.Add(mesh);\n        var data = new List<float>(mesh.Vertices.Count * 6);\n        foreach (var p in mesh.Vertices)\n        {\n            data.Add(p.X); data.Add(p.Y); data.Add(p.Z);\n            data.Add(0.28f); data.Add(0.68f); data.Add(0.88f);\n        }\n        _meshVertices.AddRange(data);
+        _pendingMesh = _meshVertices.ToArray();\n        RequestNextFrameRendering();\n    }\n\n    private void UploadMesh(float[] vertices)\n    {\n        if (_gl is null) return;\n        _gl.BindBuffer(BufferTargetARB.ArrayBuffer, _meshVbo);\n        unsafe\n        {\n            fixed (float* data = vertices)\n                _gl.BufferData(BufferTargetARB.ArrayBuffer, (nuint)(vertices.Length * sizeof(float)), data, BufferUsageARB.StaticDraw);\n        }\n        _meshVertexCount = vertices.Length / 6;\n    }\n\n    private static uint CreateProgram(GL gl, string vertexSource, string fragmentSource)
     {
         var vertex = CompileShader(gl, ShaderType.VertexShader, vertexSource);
         var fragment = CompileShader(gl, ShaderType.FragmentShader, fragmentSource);
