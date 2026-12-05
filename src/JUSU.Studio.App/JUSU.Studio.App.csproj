@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <RootNamespace>JUSU.Studio.App</RootNamespace>
+    <AvaloniaUseCompiledBindingsByDefault>false</AvaloniaUseCompiledBindingsByDefault>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Avalonia" Version="11.3.9" />
+    <PackageReference Include="Avalonia.Desktop" Version="11.3.9" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="11.3.9" />
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.0" />
+    <ProjectReference Include="..\JUSU.Studio.Core\JUSU.Studio.Core.csproj" />
+    <ProjectReference Include="..\JUSU.Studio.Slicer\JUSU.Studio.Slicer.csproj" />
+    <ProjectReference Include="..\JUSU.Studio.Rendering\JUSU.Studio.Rendering.csproj" />
+  </ItemGroup>
+</Project>
