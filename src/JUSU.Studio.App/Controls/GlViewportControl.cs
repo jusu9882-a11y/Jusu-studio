@@ -3,7 +3,6 @@ using Avalonia.Input;
 using Avalonia.OpenGL;
 using Avalonia.OpenGL.Controls;
 using Silk.NET.OpenGL;
-using System.Numerics;
 using JUSU.Studio.Core.Geometry;
 using JUSU.Studio.Rendering.Camera;
 

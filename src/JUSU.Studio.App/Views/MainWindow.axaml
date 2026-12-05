@@ -1,6 +1,6 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:local="using:JUSU.Studio.App.Controls"\n        x:Name="MainWindowRoot"
+        xmlns:local="using:JUSU.Studio.App.Controls"
         x:Class="JUSU.Studio.App.Views.MainWindow"
         Title="JUSU Studio"
         Width="1440" Height="900"
