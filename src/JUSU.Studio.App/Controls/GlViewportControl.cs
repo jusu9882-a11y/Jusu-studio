@@ -1,0 +1,722 @@
+using Avalonia;
+using Avalonia.Input;
+using Avalonia.OpenGL;
+using Avalonia.OpenGL.Controls;
+using Silk.NET.OpenGL;
+using JUSU.Studio.Core.Geometry;
+using JUSU.Studio.Core.Scene;
+using JUSU.Studio.Slicer.Slicing;
+using System.Numerics;
+using JUSU.Studio.Rendering.Camera;
+
+namespace JUSU.Studio.App.Controls;
+
+/// <summary>
+/// Avalonia-hosted Silk.NET OpenGL viewport. OpenGL calls are restricted to
+/// Avalonia's context lifecycle callbacks; pointer input only updates camera state.
+/// </summary>
+public sealed class GlViewportControl : OpenGlControlBase
+{
+    private GL? _gl;
+    private uint _program;
+    private uint _vao;
+    private uint _vbo;
+    private uint _meshVbo;
+    private uint _meshVao;
+    private uint _gizmoVao;
+    private uint _gizmoVbo;
+    private int _meshVertexCount;
+    private float[]? _pendingMesh;
+    private readonly List<SceneObject> _sceneObjects = [];
+    private readonly Stack<EditorState> _undo = new();
+    private readonly Stack<EditorState> _redo = new();
+    private int _selectedObjectIndex = -1;
+    private Point _pointerDown;
+    private bool _pointerMoved;
+    public IReadOnlyList<string> ObjectNames => _sceneObjects.Select(item => item.Name).ToArray();
+    public int SelectedObjectIndex => _selectedObjectIndex;
+    public event EventHandler? SceneChanged;
+    private int _yawLocation;
+    private int _pitchLocation;
+    private int _distanceLocation;
+    private int _aspectLocation;
+    private bool _dragging;
+    private Point _lastPointer;
+    private int _gizmoAxis = -1;
+    private string _gizmoMode = "Move";
+    private SceneTransform _gizmoStartTransform;
+    private float _gizmoStartAngle;
+    private Vector2 _gizmoScreenDirection;
+    private float _gizmoWorldPerPixel;
+    private Point _gizmoStartPointer;
+    private Vector3 _gizmoStartPosition;
+    private readonly OrbitCamera _camera = new();
+
+    private sealed record ObjectState(string Name, MeshData Mesh, SceneTransform Transform);
+    private sealed record EditorState(ObjectState[] Objects, int SelectedIndex);
+
+    private static readonly float[] GridVertices = BuildGridVertices();
+
+    private const string VertexShader = """
+        #version 330 core
+        layout (location = 0) in vec3 aPosition;
+        layout (location = 1) in vec3 aColor;
+        uniform float uYaw;
+        uniform float uPitch;
+        uniform float uDistance;
+        uniform float uAspect;
+        out vec3 vColor;
+        void main()
+        {
+            float cy = cos(uYaw);
+            float sy = sin(uYaw);
+            float cp = cos(uPitch);
+            float sp = sin(uPitch);
+            vec3 yawed = vec3(aPosition.x * cy - aPosition.z * sy,
+                              aPosition.y,
+                              aPosition.x * sy + aPosition.z * cy);
+            vec3 rotated = vec3(yawed.x,
+                                yawed.y * cp - yawed.z * sp,
+                                yawed.y * sp + yawed.z * cp);
+            float depth = rotated.z + uDistance;
+            float safeDepth = max(depth, 0.1);
+            gl_Position = vec4(rotated.x / (uAspect * safeDepth),
+                               rotated.y / safeDepth,
+                               (safeDepth - 0.1) / 40.0 * 2.0 - 1.0,
+                               1.0);
+            vColor = aColor;
+        }
+        """;
+
+    private const string FragmentShader = """
+        #version 330 core
+        in vec3 vColor;
+        out vec4 FragColor;
+        void main() { FragColor = vec4(vColor, 1.0); }
+        """;
+
+    protected override void OnOpenGlInit(GlInterface gl)
+    {
+        _gl = GL.GetApi(gl.GetProcAddress);
+        _gl.Enable(EnableCap.DepthTest);
+        _program = CreateProgram(_gl, VertexShader, FragmentShader);
+        _vao = _gl.GenVertexArray();
+        _vbo = _gl.GenBuffer();
+        _meshVbo = _gl.GenBuffer();
+        _meshVao = _gl.GenVertexArray();
+        _gizmoVbo = _gl.GenBuffer();
+        _gizmoVao = _gl.GenVertexArray();
+
+        _gl.BindVertexArray(_vao);
+        _gl.BindBuffer(BufferTargetARB.ArrayBuffer, _vbo);
+        unsafe
+        {
+            fixed (float* data = GridVertices)
+                _gl.BufferData(BufferTargetARB.ArrayBuffer,
+                    (nuint)(GridVertices.Length * sizeof(float)), data, BufferUsageARB.StaticDraw);
+        }
+
+        const uint stride = 6 * sizeof(float);
+        _gl.EnableVertexAttribArray(0);
+        unsafe { _gl.VertexAttribPointer(0, 3, VertexAttribPointerType.Float, false, stride, (void*)0); }
+        _gl.EnableVertexAttribArray(1);
+        unsafe { _gl.VertexAttribPointer(1, 3, VertexAttribPointerType.Float, false, stride, (void*)(3 * sizeof(float))); }
+
+        _gl.BindVertexArray(_meshVao);
+        _gl.BindBuffer(BufferTargetARB.ArrayBuffer, _meshVbo);
+        _gl.EnableVertexAttribArray(0);
+        _gl.EnableVertexAttribArray(1);
+        unsafe
+        {
+            _gl.VertexAttribPointer(0, 3, VertexAttribPointerType.Float, false, 6 * sizeof(float), (void*)0);
+            _gl.VertexAttribPointer(1, 3, VertexAttribPointerType.Float, false, 6 * sizeof(float), (void*)(3 * sizeof(float)));
+        }
+        _gl.BindVertexArray(_gizmoVao);
+        _gl.BindBuffer(BufferTargetARB.ArrayBuffer, _gizmoVbo);
+        _gl.EnableVertexAttribArray(0);
+        _gl.EnableVertexAttribArray(1);
+        unsafe
+        {
+            _gl.VertexAttribPointer(0, 3, VertexAttribPointerType.Float, false, 6 * sizeof(float), (void*)0);
+            _gl.VertexAttribPointer(1, 3, VertexAttribPointerType.Float, false, 6 * sizeof(float), (void*)(3 * sizeof(float)));
+        }
+        _gl.BindVertexArray(_vao);
+
+        _yawLocation = _gl.GetUniformLocation(_program, "uYaw");
+        _pitchLocation = _gl.GetUniformLocation(_program, "uPitch");
+        _distanceLocation = _gl.GetUniformLocation(_program, "uDistance");
+        _aspectLocation = _gl.GetUniformLocation(_program, "uAspect");
+    }
+
+    protected override void OnOpenGlDeinit(GlInterface gl)
+    {
+        if (_gl is null) return;
+        _gl.DeleteBuffer(_vbo);
+        _gl.DeleteBuffer(_meshVbo);
+        _gl.DeleteBuffer(_gizmoVbo);
+        _gl.DeleteVertexArray(_meshVao);
+        _gl.DeleteVertexArray(_gizmoVao);
+        _gl.DeleteVertexArray(_vao);
+        _gl.DeleteProgram(_program);
+        _gl.Dispose();
+        _gl = null;
+    }
+
+    protected override void OnOpenGlLost()
+    {
+        _gl = null;
+        _program = _vao = _vbo = _meshVbo = _meshVao = _gizmoVbo = _gizmoVao = 0;
+    }
+
+    protected override void OnOpenGlRender(GlInterface gl, int fb)
+    {
+        if (_gl is null) return;
+        var width = Math.Max(1, (int)Bounds.Width);
+        var height = Math.Max(1, (int)Bounds.Height);
+
+        _gl.Viewport(0, 0, (uint)width, (uint)height);
+        _gl.ClearColor(0.075f, 0.09f, 0.13f, 1f);
+        _gl.Clear(ClearBufferMask.ColorBufferBit | ClearBufferMask.DepthBufferBit);
+        _gl.UseProgram(_program);
+        _gl.Uniform1(_yawLocation, _camera.Yaw);
+        _gl.Uniform1(_pitchLocation, _camera.Pitch);
+        _gl.Uniform1(_distanceLocation, _camera.Distance);
+        _gl.Uniform1(_aspectLocation, (float)width / height);
+        _gl.BindVertexArray(_vao);
+        _gl.DrawArrays(PrimitiveType.Lines, 0, (uint)(GridVertices.Length / 6));
+
+        if (_pendingMesh is not null)
+        {
+            UploadMesh(_pendingMesh);
+            _pendingMesh = null;
+        }
+        if (_meshVertexCount > 0)
+        {
+            _gl.BindVertexArray(_meshVao);
+            _gl.DrawArrays(PrimitiveType.Triangles, 0, (uint)_meshVertexCount);
+            _gl.BindVertexArray(_vao);
+        }
+
+        if (HasSelection)
+            DrawTransformGizmo();
+    }
+
+    protected override void OnPointerPressed(PointerPressedEventArgs e)
+    {
+        base.OnPointerPressed(e);
+        if (e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
+        {
+            _dragging = true;
+            _pointerMoved = false;
+            _pointerDown = _lastPointer = e.GetPosition(this);
+            _gizmoAxis = TryBeginGizmoDrag(_pointerDown);
+            e.Pointer.Capture(this);
+            e.Handled = true;
+        }
+    }
+
+    protected override void OnPointerReleased(PointerReleasedEventArgs e)
+    {
+        base.OnPointerReleased(e);
+        if (_dragging && !_pointerMoved && _gizmoAxis < 0)
+            TrySelectAt(e.GetPosition(this));
+        _dragging = false;
+        _gizmoAxis = -1;
+        e.Pointer.Capture(null);
+    }
+
+    protected override void OnPointerMoved(PointerEventArgs e)
+    {
+        base.OnPointerMoved(e);
+        if (!_dragging) return;
+        var current = e.GetPosition(this);
+        if (_gizmoAxis >= 0)
+        {
+            _pointerMoved = true;
+            var delta = (float)((current.X - _gizmoStartPointer.X) * _gizmoScreenDirection.X
+                              + (current.Y - _gizmoStartPointer.Y) * _gizmoScreenDirection.Y)
+                        * _gizmoWorldPerPixel;
+            var axis = AxisVector(_gizmoAxis);
+            var item = _sceneObjects[_selectedObjectIndex];
+            if (_gizmoMode == "Scale")
+            {
+                var scale = _gizmoStartTransform.Scale;
+                var component = Math.Clamp(_gizmoAxis switch { 0 => scale.X + delta, 1 => scale.Y + delta, _ => scale.Z + delta }, 0.05f, 20f);
+                item.Transform = _gizmoStartTransform with
+                {
+                    Scale = _gizmoAxis switch { 0 => new Vector3(component, scale.Y, scale.Z), 1 => new Vector3(scale.X, component, scale.Z), _ => new Vector3(scale.X, scale.Y, component) }
+                };
+            }
+            else if (_gizmoMode == "Rotate")
+            {
+                var angle = MathF.Atan2((float)(current.Y - ProjectToScreen(_gizmoStartTransform.Position).Y),
+                                        (float)(current.X - ProjectToScreen(_gizmoStartTransform.Position).X));
+                var degrees = (angle - _gizmoStartAngle) * (180f / MathF.PI);
+                item.Transform = _gizmoStartTransform with
+                {
+                    RotationDegrees = _gizmoStartTransform.RotationDegrees + (_gizmoAxis switch
+                    { 0 => new Vector3(degrees, 0, 0), 1 => new Vector3(0, degrees, 0), _ => new Vector3(0, 0, degrees) })
+                };
+            }
+            else
+            {
+                item.Transform = _gizmoStartTransform with { Position = _gizmoStartPosition + axis * delta };
+            }
+            RebuildSceneMesh();
+            return;
+        }
+        if (Math.Abs(current.X - _pointerDown.X) + Math.Abs(current.Y - _pointerDown.Y) > 5)
+            _pointerMoved = true;
+        if (!_pointerMoved) return;
+        _camera.Orbit((float)(current.X - _lastPointer.X), (float)(current.Y - _lastPointer.Y));
+        _lastPointer = current;
+        RequestNextFrameRendering();
+    }
+
+    protected override void OnPointerWheelChanged(PointerWheelEventArgs e)
+    {
+        base.OnPointerWheelChanged(e);
+        _camera.Zoom((float)e.Delta.Y);
+        RequestNextFrameRendering();
+        e.Handled = true;
+    }
+
+    public void ImportMeshes(IEnumerable<SceneObject> imported)
+    {
+        var items = imported?.ToArray() ?? throw new ArgumentNullException(nameof(imported));
+        if (items.Length == 0) return;
+        if (_sceneObjects.Count + items.Length > 1000)
+            throw new InvalidDataException("A scene can contain at most 1,000 objects.");
+        SaveUndoState();
+        _sceneObjects.AddRange(items);
+        _selectedObjectIndex = _sceneObjects.Count - 1;
+        RebuildSceneMesh();
+    }
+
+    public Task ExportObjAsync(Stream destination, CancellationToken cancellationToken = default) =>
+        MeshFileService.ExportObjAsync(destination, _sceneObjects, cancellationToken);
+
+    public Task ExportStlAsync(Stream destination, CancellationToken cancellationToken = default) =>
+        MeshFileService.ExportStlAsync(destination, _sceneObjects, cancellationToken);
+
+    public Task ExportGlbAsync(Stream destination, CancellationToken cancellationToken = default) =>
+        MeshFileService.ExportGlbAsync(destination, _sceneObjects, cancellationToken);
+
+    public SliceResult CreateSlicePreview(PrintProfile profile, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(profile);
+        return SlicerEngine.Slice(_sceneObjects, profile, cancellationToken);
+    }
+
+    public async Task<SliceResult> SliceToGCodeAsync(Stream destination, PrintProfile profile, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(destination);
+        ArgumentNullException.ThrowIfNull(profile);
+        var result = SlicerEngine.Slice(_sceneObjects, profile, cancellationToken);
+        await GCodeExporter.WriteAsync(destination, result, profile, cancellationToken);
+        return result;
+    }
+
+    public Task SaveProjectAsync(Stream destination, CancellationToken cancellationToken = default) =>
+        SceneProjectSerializer.SaveAsync(destination, _sceneObjects, cancellationToken);
+
+    public async Task LoadProjectAsync(Stream source, CancellationToken cancellationToken = default)
+    {
+        var loaded = await SceneProjectSerializer.LoadAsync(source, cancellationToken);
+        SaveUndoState();
+        _sceneObjects.Clear();
+        _sceneObjects.AddRange(loaded);
+        _selectedObjectIndex = _sceneObjects.Count == 0 ? -1 : 0;
+        RebuildSceneMesh();
+    }
+
+    public void SetGizmoMode(string mode)
+    {
+        if (mode is not ("Move" or "Rotate" or "Scale")) return;
+        _gizmoMode = mode;
+        RequestNextFrameRendering();
+    }
+
+    public void AddCube() => AddPrimitive(PrimitiveFactory.CreateCube());
+
+    public void AddSphere() => AddPrimitive(PrimitiveFactory.CreateUvSphere());
+
+    public void AddCylinder() => AddPrimitive(PrimitiveFactory.CreateCylinder());
+
+    public void AddPlane() => AddPrimitive(PrimitiveFactory.CreatePlane());
+
+    private void AddPrimitive(MeshData mesh)
+    {
+        SaveUndoState();
+        var objectNumber = _sceneObjects.Count + 1;
+        var item = new SceneObject($"{mesh.Name} {objectNumber}", mesh)
+        {
+            Transform = new SceneTransform
+            {
+                Position = new Vector3((objectNumber - 1) * 1.35f, mesh.Name == "Plane" ? 0.015f : 0.5f, 0)
+            }
+        };
+        _sceneObjects.Add(item);
+        _selectedObjectIndex = _sceneObjects.Count - 1;
+        RebuildSceneMesh();
+    }
+
+    public void SelectObject(int index)
+    {
+        if (index < 0 || index >= _sceneObjects.Count) return;
+        _selectedObjectIndex = index;
+        RebuildSceneMesh();
+    }
+
+    public void MoveSelected(Vector3 delta)
+    {
+        if (!HasSelection) return;
+        SaveUndoState();
+        var item = _sceneObjects[_selectedObjectIndex];
+        item.Transform = item.Transform with { Position = item.Transform.Position + delta };
+        RebuildSceneMesh();
+    }
+
+    public void RotateSelected(Vector3 deltaDegrees)
+    {
+        if (!HasSelection) return;
+        SaveUndoState();
+        var item = _sceneObjects[_selectedObjectIndex];
+        item.Transform = item.Transform with { RotationDegrees = item.Transform.RotationDegrees + deltaDegrees };
+        RebuildSceneMesh();
+    }
+
+    public void ScaleSelected(float factor)
+    {
+        if (!HasSelection || factor <= 0) return;
+        SaveUndoState();
+        var item = _sceneObjects[_selectedObjectIndex];
+        var next = Vector3.Clamp(item.Transform.Scale * factor, new Vector3(0.05f), new Vector3(20f));
+        item.Transform = item.Transform with { Scale = next };
+        RebuildSceneMesh();
+    }
+
+    public void DeleteSelected()
+    {
+        if (!HasSelection) return;
+        SaveUndoState();
+        _sceneObjects.RemoveAt(_selectedObjectIndex);
+        _selectedObjectIndex = _sceneObjects.Count == 0 ? -1 : Math.Min(_selectedObjectIndex, _sceneObjects.Count - 1);
+        RebuildSceneMesh();
+    }
+
+    public void DuplicateSelected()
+    {
+        if (!HasSelection) return;
+        SaveUndoState();
+        var source = _sceneObjects[_selectedObjectIndex];
+        var duplicate = new SceneObject($"{source.Name} Copy", source.Mesh)
+        {
+            Transform = source.Transform with
+            {
+                Position = source.Transform.Position + new Vector3(0.5f, 0, 0)
+            }
+        };
+        _sceneObjects.Insert(_selectedObjectIndex + 1, duplicate);
+        _selectedObjectIndex++;
+        RebuildSceneMesh();
+    }
+
+    public void Undo()
+    {
+        if (_undo.Count == 0) return;
+        _redo.Push(CaptureState());
+        RestoreState(_undo.Pop());
+    }
+
+    public void Redo()
+    {
+        if (_redo.Count == 0) return;
+        _undo.Push(CaptureState());
+        RestoreState(_redo.Pop());
+    }
+
+    private void SaveUndoState()
+    {
+        _undo.Push(CaptureState());
+        _redo.Clear();
+    }
+
+    private EditorState CaptureState() =>
+        new(_sceneObjects.Select(item => new ObjectState(item.Name, item.Mesh, item.Transform)).ToArray(),
+            _selectedObjectIndex);
+
+    private void RestoreState(EditorState state)
+    {
+        _sceneObjects.Clear();
+        foreach (var item in state.Objects)
+            _sceneObjects.Add(new SceneObject(item.Name, item.Mesh) { Transform = item.Transform });
+        _selectedObjectIndex = state.SelectedIndex;
+        RebuildSceneMesh();
+    }
+
+    private bool HasSelection => _selectedObjectIndex >= 0 && _selectedObjectIndex < _sceneObjects.Count;
+
+    private void TrySelectAt(Point pointer)
+    {
+        if (_sceneObjects.Count == 0) return;
+        var width = Math.Max(1, Bounds.Width);
+        var height = Math.Max(1, Bounds.Height);
+        var aspect = (float)(width / height);
+        var bestIndex = -1;
+        var bestDistance = 34d * 34d;
+        for (var i = 0; i < _sceneObjects.Count; i++)
+        {
+            var position = _sceneObjects[i].Transform.Position;
+            var cy = MathF.Cos(_camera.Yaw);
+            var sy = MathF.Sin(_camera.Yaw);
+            var cp = MathF.Cos(_camera.Pitch);
+            var sp = MathF.Sin(_camera.Pitch);
+            var yawX = position.X * cy - position.Z * sy;
+            var yawZ = position.X * sy + position.Z * cy;
+            var rotatedY = position.Y * cp - yawZ * sp;
+            var rotatedZ = position.Y * sp + yawZ * cp;
+            var depth = rotatedZ + _camera.Distance;
+            if (depth <= 0.1f) continue;
+            var ndcX = yawX / (aspect * depth);
+            var ndcY = rotatedY / depth;
+            var screenX = (ndcX + 1f) * 0.5f * width;
+            var screenY = (1f - ndcY) * 0.5f * height;
+            var dx = screenX - pointer.X;
+            var dy = screenY - pointer.Y;
+            var distance = dx * dx + dy * dy;
+            if (distance < bestDistance)
+            {
+                bestDistance = distance;
+                bestIndex = i;
+            }
+        }
+        if (bestIndex >= 0) SelectObject(bestIndex);
+    }
+
+    private int TryBeginGizmoDrag(Point pointer)
+    {
+        if (!HasSelection) return -1;
+        var selectedTransform = _sceneObjects[_selectedObjectIndex].Transform;
+        var origin = selectedTransform.Position;
+        var projectedOrigin = ProjectToScreen(origin);
+        if (_gizmoMode == "Rotate")
+        {
+            var dx = pointer.X - projectedOrigin.X;
+            var dy = pointer.Y - projectedOrigin.Y;
+            var radius = Math.Sqrt(dx * dx + dy * dy);
+            if (radius < 43 || radius > 70) return -1;
+            var screenAxis = Math.Abs(dx) > Math.Abs(dy) ? (dy >= 0 ? 2 : 0) : 1;
+            SaveUndoState();
+            _gizmoStartPointer = pointer;
+            _gizmoStartPosition = origin;
+            _gizmoStartTransform = selectedTransform;
+            _gizmoStartTransform = selectedTransform;
+            _gizmoStartAngle = MathF.Atan2((float)dy, (float)dx);
+            _gizmoAxis = screenAxis;
+            return screenAxis;
+        }
+        var bestAxis = -1;
+        var bestDistance = 13d;
+        for (var axis = 0; axis < 3; axis++)
+        {
+            var projectedEnd = ProjectToScreen(origin + AxisVector(axis) * 1.6f);
+            var dx = projectedEnd.X - projectedOrigin.X;
+            var dy = projectedEnd.Y - projectedOrigin.Y;
+            var lengthSquared = dx * dx + dy * dy;
+            if (lengthSquared < 16) continue;
+            var t = Math.Clamp(((pointer.X - projectedOrigin.X) * dx
+                              + (pointer.Y - projectedOrigin.Y) * dy) / lengthSquared, 0, 1);
+            var closestX = projectedOrigin.X + t * dx;
+            var closestY = projectedOrigin.Y + t * dy;
+            var distance = Math.Sqrt(Math.Pow(pointer.X - closestX, 2) + Math.Pow(pointer.Y - closestY, 2));
+            if (distance < bestDistance)
+            {
+                bestDistance = distance;
+                bestAxis = axis;
+                var length = Math.Sqrt(lengthSquared);
+                _gizmoScreenDirection = new Vector2((float)(dx / length), (float)(dy / length));
+                _gizmoWorldPerPixel = 1.6f / (float)length;
+            }
+        }
+
+        if (bestAxis >= 0)
+        {
+            SaveUndoState();
+            _gizmoStartPointer = pointer;
+            _gizmoStartPosition = origin;
+        }
+        return bestAxis;
+    }
+
+    private void DrawTransformGizmo()
+    {
+        if (_gl is null || !HasSelection) return;
+        var origin = _sceneObjects[_selectedObjectIndex].Transform.Position;
+        var vertices = new List<float>(720);
+        if (_gizmoMode == "Rotate")
+        {
+            AddGizmoRing(vertices, origin, Vector3.UnitX, 0.95f, 0.25f, 0.22f);
+            AddGizmoRing(vertices, origin, Vector3.UnitY, 0.25f, 0.9f, 0.35f);
+            AddGizmoRing(vertices, origin, Vector3.UnitZ, 0.2f, 0.55f, 1f);
+        }
+        else
+        {
+            var length = _gizmoMode == "Scale" ? 1.6f : 1.6f;
+            AddGizmoLine(vertices, origin, origin + Vector3.UnitX * length, 1f, 0.22f, 0.2f);
+            AddGizmoLine(vertices, origin, origin + Vector3.UnitY * length, 0.25f, 0.9f, 0.35f);
+            AddGizmoLine(vertices, origin, origin + Vector3.UnitZ * length, 0.2f, 0.55f, 1f);
+        }
+        _gl.BindBuffer(BufferTargetARB.ArrayBuffer, _gizmoVbo);
+        var data = vertices.ToArray();
+        unsafe
+        {
+            fixed (float* pointer = data)
+                _gl.BufferData(BufferTargetARB.ArrayBuffer, (nuint)(data.Length * sizeof(float)), pointer, BufferUsageARB.DynamicDraw);
+        }
+        _gl.Disable(EnableCap.DepthTest);
+        _gl.BindVertexArray(_gizmoVao);
+        _gl.LineWidth(4f);
+        _gl.DrawArrays(PrimitiveType.Lines, 0, (uint)(data.Length / 6));
+        _gl.LineWidth(1f);
+        _gl.BindVertexArray(_vao);
+        _gl.Enable(EnableCap.DepthTest);
+    }
+
+    private static void AddGizmoRing(List<float> output, Vector3 center, Vector3 normal,
+        float red, float green, float blue)
+    {
+        var u = normal == Vector3.UnitX ? Vector3.UnitY : Vector3.UnitX;
+        var v = Vector3.Normalize(Vector3.Cross(normal, u));
+        u = Vector3.Normalize(Vector3.Cross(v, normal));
+        const int segments = 64;
+        const float radius = 0.85f;
+        for (var i = 0; i < segments; i++)
+        {
+            var a = i * (MathF.Tau / segments);
+            var b = (i + 1) * (MathF.Tau / segments);
+            var start = center + radius * (MathF.Cos(a) * u + MathF.Sin(a) * v);
+            var end = center + radius * (MathF.Cos(b) * u + MathF.Sin(b) * v);
+            AddGizmoLine(output, start, end, red, green, blue);
+        }
+    }
+
+    private static void AddGizmoLine(List<float> output, Vector3 start, Vector3 end,
+        float red, float green, float blue)
+    {
+        output.AddRange([start.X, start.Y, start.Z, red, green, blue]);
+        output.AddRange([end.X, end.Y, end.Z, red, green, blue]);
+    }
+
+    private Point ProjectToScreen(Vector3 position)
+    {
+        var width = Math.Max(1, Bounds.Width);
+        var height = Math.Max(1, Bounds.Height);
+        var aspect = (float)(width / height);
+        var cy = MathF.Cos(_camera.Yaw);
+        var sy = MathF.Sin(_camera.Yaw);
+        var cp = MathF.Cos(_camera.Pitch);
+        var sp = MathF.Sin(_camera.Pitch);
+        var yawX = position.X * cy - position.Z * sy;
+        var yawZ = position.X * sy + position.Z * cy;
+        var rotatedY = position.Y * cp - yawZ * sp;
+        var rotatedZ = position.Y * sp + yawZ * cp;
+        var depth = rotatedZ + _camera.Distance;
+        if (depth <= 0.1f) return new Point(-10000, -10000);
+        var ndcX = yawX / (aspect * depth);
+        var ndcY = rotatedY / depth;
+        return new Point((ndcX + 1f) * 0.5f * width, (1f - ndcY) * 0.5f * height);
+    }
+
+    private static Vector3 AxisVector(int axis) => axis switch
+    {
+        0 => Vector3.UnitX,
+        1 => Vector3.UnitY,
+        _ => Vector3.UnitZ
+    };
+
+    private void RebuildSceneMesh()
+    {
+        var data = new List<float>();
+        for (var i = 0; i < _sceneObjects.Count; i++)
+        {
+            var item = _sceneObjects[i];
+            var matrix = item.Transform.ToMatrix();
+            var selected = i == _selectedObjectIndex;
+            foreach (var vertex in item.Mesh.Vertices)
+            {
+                var p = Vector3.Transform(vertex, matrix);
+                data.Add(p.X); data.Add(p.Y); data.Add(p.Z);
+                data.Add(selected ? 1f : 0.28f);
+                data.Add(selected ? 0.62f : 0.68f);
+                data.Add(selected ? 0.22f : 0.88f);
+            }
+        }
+        _pendingMesh = data.ToArray();
+        SceneChanged?.Invoke(this, EventArgs.Empty);
+        RequestNextFrameRendering();
+    }
+
+    private void UploadMesh(float[] vertices)
+    {
+        if (_gl is null) return;
+        _gl.BindBuffer(BufferTargetARB.ArrayBuffer, _meshVbo);
+        unsafe
+        {
+            fixed (float* data = vertices)
+                _gl.BufferData(BufferTargetARB.ArrayBuffer, (nuint)(vertices.Length * sizeof(float)), data, BufferUsageARB.StaticDraw);
+        }
+        _meshVertexCount = vertices.Length / 6;
+    }
+
+    private static uint CreateProgram(GL gl, string vertexSource, string fragmentSource)
+    {
+        var vertex = CompileShader(gl, ShaderType.VertexShader, vertexSource);
+        var fragment = CompileShader(gl, ShaderType.FragmentShader, fragmentSource);
+        var program = gl.CreateProgram();
+        gl.AttachShader(program, vertex);
+        gl.AttachShader(program, fragment);
+        gl.LinkProgram(program);
+        gl.GetProgram(program, ProgramPropertyARB.LinkStatus, out var linked);
+        var log = gl.GetProgramInfoLog(program);
+        gl.DeleteShader(vertex);
+        gl.DeleteShader(fragment);
+        if (linked == 0)
+        {
+            gl.DeleteProgram(program);
+            throw new InvalidOperationException($"Viewport shader link failed: {log}");
+        }
+        return program;
+    }
+
+    private static uint CompileShader(GL gl, ShaderType type, string source)
+    {
+        var shader = gl.CreateShader(type);
+        gl.ShaderSource(shader, source);
+        gl.CompileShader(shader);
+        gl.GetShader(shader, ShaderParameterName.CompileStatus, out var compiled);
+        if (compiled != 0) return shader;
+        var log = gl.GetShaderInfoLog(shader);
+        gl.DeleteShader(shader);
+        throw new InvalidOperationException($"Viewport shader compilation failed: {log}");
+    }
+
+    private static float[] BuildGridVertices()
+    {
+        var vertices = new List<float>();
+        for (var i = -20; i <= 20; i++)
+        {
+            var color = i == 0 ? new[] { 0.25f, 0.58f, 0.88f } : new[] { 0.22f, 0.27f, 0.34f };
+            AddLine(vertices, i, 0, -20, i, 0, 20, color);
+            AddLine(vertices, -20, 0, i, 20, 0, i, color);
+        }
+        return vertices.ToArray();
+    }
+
+    private static void AddLine(List<float> output, float x1, float y1, float z1,
+        float x2, float y2, float z2, float[] color)
+    {
+        output.AddRange([x1, y1, z1, color[0], color[1], color[2]]);
+        output.AddRange([x2, y2, z2, color[0], color[1], color[2]]);
+    }
+}
