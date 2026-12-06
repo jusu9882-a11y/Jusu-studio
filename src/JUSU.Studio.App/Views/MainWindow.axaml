@@ -45,6 +45,7 @@
           <Button Content="Export STL" Click="ExportStl_Click" />
           <Button Content="Export GLB" Click="ExportGlb_Click" />
           <Button Content="Slice &amp; Export G-code" Click="SliceGCode_Click" />
+          <Button Content="Preview Slice" Click="PreviewSlice_Click" />
           <Button Content="Undo" Click="Undo_Click" />
           <Button Content="Redo" Click="Redo_Click" />
           <Button Content="Duplicate" Click="Duplicate_Click" />

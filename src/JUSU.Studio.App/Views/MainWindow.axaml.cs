@@ -88,6 +88,28 @@ public partial class MainWindow : Window
     private async void ExportGlb_Click(object? sender, RoutedEventArgs e) => await ExportGlbAsync();
     private async void SliceGCode_Click(object? sender, RoutedEventArgs e) => await SliceGCodeAsync();
 
+    private void PreviewSlice_Click(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is not MainWindowViewModel vm) return;
+        if (!vm.TryCreatePrintProfile(out var profile, out var validationError))
+        {
+            vm.ProjectStatus = $"Invalid print profile: {validationError}";
+            return;
+        }
+
+        try
+        {
+            var result = Viewport.CreateSlicePreview(profile);
+            var preview = new SlicePreviewWindow(result, profile) { WindowStartupLocation = WindowStartupLocation.CenterOwner };
+            preview.Show(this);
+            vm.ProjectStatus = $"Slice preview ready · {result.Layers.Count} layers · {result.TriangleCount:N0} triangles";
+        }
+        catch (Exception ex)
+        {
+            vm.ProjectStatus = $"Preview failed: {ex.Message}";
+        }
+    }
+
     private async Task SliceGCodeAsync()
     {
         if (DataContext is not MainWindowViewModel vm)

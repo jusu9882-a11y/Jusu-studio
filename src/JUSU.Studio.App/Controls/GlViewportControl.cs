@@ -302,6 +302,12 @@ public sealed class GlViewportControl : OpenGlControlBase
     public Task ExportGlbAsync(Stream destination, CancellationToken cancellationToken = default) =>
         MeshFileService.ExportGlbAsync(destination, _sceneObjects, cancellationToken);
 
+    public SliceResult CreateSlicePreview(PrintProfile profile, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(profile);
+        return SlicerEngine.Slice(_sceneObjects, profile, cancellationToken);
+    }
+
     public async Task<SliceResult> SliceToGCodeAsync(Stream destination, PrintProfile profile, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(destination);
