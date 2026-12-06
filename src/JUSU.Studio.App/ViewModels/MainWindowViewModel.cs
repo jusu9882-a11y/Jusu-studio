@@ -21,6 +21,7 @@ public partial class MainWindowViewModel : ObservableObject
     public bool CanUndo => _undo.Count > 0;
     public bool CanRedo => _redo.Count > 0;
     public string SelectionStatus => SelectedObject is null ? "Nothing selected" : $"Selected: {SelectedObject.Name}";
+    public bool HasSelection => SelectedObject is not null;
     public string ObjectCountLabel => $"{Objects.Count} object(s)";
 
     public MainWindowViewModel()
@@ -31,6 +32,7 @@ public partial class MainWindowViewModel : ObservableObject
     partial void OnSelectedObjectChanged(SceneItem? value)
     {
         OnPropertyChanged(nameof(SelectionStatus));
+        OnPropertyChanged(nameof(HasSelection));
     }
 
     public void SetWorkspace(string workspace) => ActiveWorkspace = workspace;
