@@ -8,6 +8,14 @@ public sealed class OrbitCamera
     public float Yaw { get; private set; } = 0.65f;
     public float Pitch { get; private set; } = 0.72f;
     public float Distance { get; private set; } = 9f;
+    public Vector3 Target { get; private set; } = Vector3.Zero;
+
+    public void Focus(Vector3 position)
+    {
+        if (!float.IsFinite(position.X) || !float.IsFinite(position.Y) || !float.IsFinite(position.Z))
+            throw new ArgumentOutOfRangeException(nameof(position), "Camera target must contain finite coordinates.");
+        Target = position;
+    }
 
     public void Orbit(float deltaX, float deltaY)
     {
@@ -25,5 +33,6 @@ public sealed class OrbitCamera
         Yaw = 0.65f;
         Pitch = 0.72f;
         Distance = 9f;
+        Target = Vector3.Zero;
     }
 }

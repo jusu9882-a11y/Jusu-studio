@@ -60,6 +60,7 @@
           <Button Content="Move Gizmo" CommandParameter="Move" Click="GizmoMode_Click" />
           <Button Content="Rotate Gizmo" CommandParameter="Rotate" Click="GizmoMode_Click" />
           <Button Content="Scale Gizmo" CommandParameter="Scale" Click="GizmoMode_Click" />
+          <Button Content="Frame Selected" Click="FrameSelected_Click" />
           <Button Content="Reset View" Click="ResetView_Click" />
           <Button Content="Rotate +15°" Click="Rotate_Click" />
           <Button Content="Scale +" Click="ScaleUp_Click" />
