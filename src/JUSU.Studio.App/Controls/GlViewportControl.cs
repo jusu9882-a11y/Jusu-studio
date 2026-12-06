@@ -355,7 +355,35 @@ public sealed class GlViewportControl : OpenGlControlBase
     public bool FrameSelected()
     {
         if (!HasSelection) return false;
-        _camera.Focus(_sceneObjects[_selectedObjectIndex].Transform.Position);
+
+        var selected = _sceneObjects[_selectedObjectIndex];
+        var matrix = selected.Transform.ToMatrix();
+        var hasVertex = false;
+        var minimum = new Vector3(float.PositiveInfinity);
+        var maximum = new Vector3(float.NegativeInfinity);
+
+        foreach (var vertex in selected.Mesh.Vertices)
+        {
+            var world = Vector3.Transform(vertex, matrix);
+            if (!IsFinite(world)) continue;
+            minimum = Vector3.Min(minimum, world);
+            maximum = Vector3.Max(maximum, world);
+            hasVertex = true;
+        }
+
+        if (!hasVertex) return false;
+
+        var center = (minimum + maximum) * 0.5f;
+        var radius = 0f;
+        foreach (var vertex in selected.Mesh.Vertices)
+        {
+            var world = Vector3.Transform(vertex, matrix);
+            if (IsFinite(world))
+                radius = Math.Max(radius, Vector3.Distance(center, world));
+        }
+
+        var aspect = (float)(Math.Max(1, Bounds.Width) / Math.Max(1, Bounds.Height));
+        _camera.Fit(center, Math.Max(radius, 0.05f), aspect);
         RequestNextFrameRendering();
         return true;
     }
