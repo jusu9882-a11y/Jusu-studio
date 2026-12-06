@@ -38,7 +38,9 @@
           <TextBlock Text="A clear workspace for your 3D creation process." Foreground="#929DB2" />
         </StackPanel>
         <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-          <Button Content="Undo" Click="Undo_Click" />\n          <Button Content="Redo" Click="Redo_Click" />\n          <Button Content="＋ Cube" Click="AddCube_Click" />
+          <Button Content="Undo" Click="Undo_Click" />
+          <Button Content="Redo" Click="Redo_Click" />
+          <Button Content="＋ Cube" Click="AddCube_Click" />
           <Button Content="Sphere" Click="AddSphere_Click" />
           <Button Content="Cylinder" Click="AddCylinder_Click" />
           <Button Content="Plane" Click="AddPlane_Click" />

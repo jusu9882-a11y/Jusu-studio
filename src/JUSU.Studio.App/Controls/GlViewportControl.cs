@@ -24,7 +24,9 @@ public sealed class GlViewportControl : OpenGlControlBase
     private uint _meshVao;
     private int _meshVertexCount;
     private float[]? _pendingMesh;
-    private readonly List<SceneObject> _sceneObjects = [];\n    private readonly Stack<EditorState> _undo = new();\n    private readonly Stack<EditorState> _redo = new();
+    private readonly List<SceneObject> _sceneObjects = [];
+    private readonly Stack<EditorState> _undo = new();
+    private readonly Stack<EditorState> _redo = new();
     private int _selectedObjectIndex = -1;
     private Point _pointerDown;
     private bool _pointerMoved;
@@ -37,7 +39,10 @@ public sealed class GlViewportControl : OpenGlControlBase
     private Point _lastPointer;
     private readonly OrbitCamera _camera = new();
 
-    private sealed record ObjectState(string Name, MeshData Mesh, SceneTransform Transform);\n    private sealed record EditorState(ObjectState[] Objects, int SelectedIndex);\n\n    private static readonly float[] GridVertices = BuildGridVertices();
+    private sealed record ObjectState(string Name, MeshData Mesh, SceneTransform Transform);
+    private sealed record EditorState(ObjectState[] Objects, int SelectedIndex);
+
+    private static readonly float[] GridVertices = BuildGridVertices();
 
     private const string VertexShader = """
         #version 330 core
