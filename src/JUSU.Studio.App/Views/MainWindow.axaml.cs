@@ -6,6 +6,7 @@ using JUSU.Studio.Core.Scene;
 using JUSU.Studio.Slicer.Slicing;
 using Avalonia.Platform.Storage;
 using System.Numerics;
+using System.Globalization;
 
 namespace JUSU.Studio.App.Views;
 
@@ -54,6 +55,55 @@ public partial class MainWindow : Window
         HierarchyList.SelectedIndex = Viewport.SelectedObjectIndex;
         HierarchyCount.Text = $"{names.Count} OBJECT{(names.Count == 1 ? "" : "S")}";
         _refreshingSceneUi = false;
+        SyncTransformInspector();
+    }
+
+    private void SyncTransformInspector()
+    {
+        if (DataContext is not MainWindowViewModel vm || Viewport.SelectedTransform is not { } transform) return;
+        vm.PositionX = transform.Position.X.ToString("0.###", CultureInfo.InvariantCulture);
+        vm.PositionY = transform.Position.Y.ToString("0.###", CultureInfo.InvariantCulture);
+        vm.PositionZ = transform.Position.Z.ToString("0.###", CultureInfo.InvariantCulture);
+        vm.RotationX = transform.RotationDegrees.X.ToString("0.###", CultureInfo.InvariantCulture);
+        vm.RotationY = transform.RotationDegrees.Y.ToString("0.###", CultureInfo.InvariantCulture);
+        vm.RotationZ = transform.RotationDegrees.Z.ToString("0.###", CultureInfo.InvariantCulture);
+        vm.ScaleX = transform.Scale.X.ToString("0.###", CultureInfo.InvariantCulture);
+        vm.ScaleY = transform.Scale.Y.ToString("0.###", CultureInfo.InvariantCulture);
+        vm.ScaleZ = transform.Scale.Z.ToString("0.###", CultureInfo.InvariantCulture);
+    }
+
+    private void ApplyTransform_Click(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is not MainWindowViewModel vm || Viewport.SelectedTransform is null) return;
+        if (!TryVector(vm.PositionX, vm.PositionY, vm.PositionZ, "Position", out var position, out var error) ||
+            !TryVector(vm.RotationX, vm.RotationY, vm.RotationZ, "Rotation", out var rotation, out error) ||
+            !TryVector(vm.ScaleX, vm.ScaleY, vm.ScaleZ, "Scale", out var scale, out error))
+        {
+            vm.ProjectStatus = error;
+            return;
+        }
+        if (scale.X <= 0 || scale.Y <= 0 || scale.Z <= 0 || scale.X > 20 || scale.Y > 20 || scale.Z > 20)
+        {
+            vm.ProjectStatus = "Scale values must be greater than 0 and no more than 20.";
+            return;
+        }
+        Viewport.SetSelectedTransform(new SceneTransform { Position = position, RotationDegrees = rotation, Scale = scale });
+        vm.ProjectStatus = "Transform applied.";
+    }
+
+    private static bool TryVector(string x, string y, string z, string label, out Vector3 value, out string error)
+    {
+        error = string.Empty;
+        if (float.TryParse(x, NumberStyles.Float, CultureInfo.InvariantCulture, out var vx) && float.IsFinite(vx) &&
+            float.TryParse(y, NumberStyles.Float, CultureInfo.InvariantCulture, out var vy) && float.IsFinite(vy) &&
+            float.TryParse(z, NumberStyles.Float, CultureInfo.InvariantCulture, out var vz) && float.IsFinite(vz))
+        {
+            value = new Vector3(vx, vy, vz);
+            return true;
+        }
+        value = Vector3.Zero;
+        error = $"{label} values must be valid finite numbers (use a dot for decimals).";
+        return false;
     }
 
     private async void ImportMesh_Click(object? sender, RoutedEventArgs e)
