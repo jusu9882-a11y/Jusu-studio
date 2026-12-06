@@ -3,7 +3,7 @@ using Avalonia.Input;
 using Avalonia.OpenGL;
 using Avalonia.OpenGL.Controls;
 using Silk.NET.OpenGL;
-using JUSU.Studio.Core.Geometry;
+using JUSU.Studio.Core.Geometry;\nusing JUSU.Studio.Core.Scene;\nusing System.Numerics;
 using JUSU.Studio.Rendering.Camera;
 
 namespace JUSU.Studio.App.Controls;
@@ -209,17 +209,71 @@ public sealed class GlViewportControl : OpenGlControlBase
 
     private void AddPrimitive(MeshData mesh)
     {
-        _meshes.Add(mesh);
-        var data = new List<float>(mesh.Vertices.Count * 6);
-        var offsetX = (_meshes.Count - 1) * 1.35f;
-        var offsetY = mesh.Name == "Plane" ? 0.015f : 0.5f;
-        foreach (var p in mesh.Vertices)
+        var objectNumber = _sceneObjects.Count + 1;
+        var item = new SceneObject($"{mesh.Name} {objectNumber}", mesh)
         {
-            data.Add(p.X + offsetX); data.Add(p.Y + offsetY); data.Add(p.Z);
-            data.Add(0.28f); data.Add(0.68f); data.Add(0.88f);
+            Transform = new SceneTransform
+            {
+                Position = new Vector3((objectNumber - 1) * 1.35f, mesh.Name == "Plane" ? 0.015f : 0.5f, 0)
+            }
+        };
+        _sceneObjects.Add(item);
+        _selectedObjectIndex = _sceneObjects.Count - 1;
+        RebuildSceneMesh();
+    }
+
+    public void SelectObject(int index)
+    {
+        if (index < 0 || index >= _sceneObjects.Count) return;
+        _selectedObjectIndex = index;
+        RebuildSceneMesh();
+    }
+
+    public void MoveSelected(Vector3 delta)
+    {
+        if (!HasSelection) return;
+        var item = _sceneObjects[_selectedObjectIndex];
+        item.Transform = item.Transform with { Position = item.Transform.Position + delta };
+        RebuildSceneMesh();
+    }
+
+    public void RotateSelected(Vector3 deltaDegrees)
+    {
+        if (!HasSelection) return;
+        var item = _sceneObjects[_selectedObjectIndex];
+        item.Transform = item.Transform with { RotationDegrees = item.Transform.RotationDegrees + deltaDegrees };
+        RebuildSceneMesh();
+    }
+
+    public void ScaleSelected(float factor)
+    {
+        if (!HasSelection || factor <= 0) return;
+        var item = _sceneObjects[_selectedObjectIndex];
+        var next = Vector3.Clamp(item.Transform.Scale * factor, new Vector3(0.05f), new Vector3(20f));
+        item.Transform = item.Transform with { Scale = next };
+        RebuildSceneMesh();
+    }
+
+    private bool HasSelection => _selectedObjectIndex >= 0 && _selectedObjectIndex < _sceneObjects.Count;
+
+    private void RebuildSceneMesh()
+    {
+        var data = new List<float>();
+        for (var i = 0; i < _sceneObjects.Count; i++)
+        {
+            var item = _sceneObjects[i];
+            var matrix = item.Transform.ToMatrix();
+            var selected = i == _selectedObjectIndex;
+            foreach (var vertex in item.Mesh.Vertices)
+            {
+                var p = Vector3.Transform(vertex, matrix);
+                data.Add(p.X); data.Add(p.Y); data.Add(p.Z);
+                data.Add(selected ? 1f : 0.28f);
+                data.Add(selected ? 0.62f : 0.68f);
+                data.Add(selected ? 0.22f : 0.88f);
+            }
         }
-        _meshVertices.AddRange(data);
-        _pendingMesh = _meshVertices.ToArray();
+        _pendingMesh = data.ToArray();
         RequestNextFrameRendering();
     }
 

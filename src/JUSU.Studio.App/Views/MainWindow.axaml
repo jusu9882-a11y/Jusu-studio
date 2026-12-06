@@ -41,7 +41,7 @@
           <Button Content="＋ Cube" Click="AddCube_Click" />
           <Button Content="Sphere" Click="AddSphere_Click" />
           <Button Content="Cylinder" Click="AddCylinder_Click" />
-          <Button Content="Plane" Click="AddPlane_Click" />
+          <Button Content="Plane" Click="AddPlane_Click" />\n          <ComboBox x:Name="ObjectSelector" Width="145" PlaceholderText="Select object" SelectionChanged="ObjectSelector_SelectionChanged" />\n          <Button Content="X −" CommandParameter="left" Click="Transform_Click" />\n          <Button Content="X +" CommandParameter="right" Click="Transform_Click" />\n          <Button Content="Rotate" Click="Rotate_Click" />\n          <Button Content="Scale +" Click="ScaleUp_Click" />\n          <Button Content="Scale −" Click="ScaleDown_Click" />
         </StackPanel>
       </Grid>
       <Border Grid.Row="1" Background="#171923" CornerRadius="12" ClipToBounds="True">
