@@ -9,7 +9,7 @@ public sealed class MeshData
     {
         Name = string.IsNullOrWhiteSpace(name) ? throw new ArgumentException("Mesh name is required.", nameof(name)) : name;
         Vertices = triangleVertices.ToArray();
-        if (Vertices.Length == 0 || Vertices.Length % 3 != 0)
+        if (Vertices.Count == 0 || Vertices.Count % 3 != 0)
             throw new ArgumentException("A triangle mesh must contain complete triangles.", nameof(triangleVertices));
     }
 

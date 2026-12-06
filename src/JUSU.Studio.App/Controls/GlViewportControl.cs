@@ -199,23 +199,15 @@ public sealed class GlViewportControl : OpenGlControlBase
         e.Handled = true;
     }
 
-    public void AddCube() => AddPrimitive(PrimitiveFactory.CreateCube());
-
-    public void AddSphere() => AddPrimitive(PrimitiveFactory.CreateUvSphere());
-
-    public void AddCylinder() => AddPrimitive(PrimitiveFactory.CreateCylinder());
-
-    public void AddPlane() => AddPrimitive(PrimitiveFactory.CreatePlane());
-
-    private void AddPrimitive(MeshData mesh)
+    public void AddCube()
     {
+        var mesh = PrimitiveFactory.CreateCube();
         _meshes.Add(mesh);
         var data = new List<float>(mesh.Vertices.Count * 6);
-        var offsetX = (_meshes.Count - 1) * 1.35f;
-        var offsetY = mesh.Name == "Plane" ? 0.015f : 0.5f;
+        var offsetX = (_meshes.Count - 1) * 1.25f;
         foreach (var p in mesh.Vertices)
         {
-            data.Add(p.X + offsetX); data.Add(p.Y + offsetY); data.Add(p.Z);
+            data.Add(p.X + offsetX); data.Add(p.Y); data.Add(p.Z);
             data.Add(0.28f); data.Add(0.68f); data.Add(0.88f);
         }
         _meshVertices.AddRange(data);
