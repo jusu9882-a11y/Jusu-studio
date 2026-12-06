@@ -43,6 +43,7 @@ public sealed class GlViewportControl : OpenGlControlBase
     private int _yawLocation;
     private int _pitchLocation;
     private int _distanceLocation;
+    private int _targetLocation;
     private int _aspectLocation;
     private bool _dragging;
     private Point _lastPointer;
@@ -68,17 +69,19 @@ public sealed class GlViewportControl : OpenGlControlBase
         uniform float uYaw;
         uniform float uPitch;
         uniform float uDistance;
+        uniform vec3 uTarget;
         uniform float uAspect;
         out vec3 vColor;
         void main()
         {
+            vec3 relative = aPosition - uTarget;
             float cy = cos(uYaw);
             float sy = sin(uYaw);
             float cp = cos(uPitch);
             float sp = sin(uPitch);
-            vec3 yawed = vec3(aPosition.x * cy - aPosition.z * sy,
-                              aPosition.y,
-                              aPosition.x * sy + aPosition.z * cy);
+            vec3 yawed = vec3(relative.x * cy - relative.z * sy,
+                              relative.y,
+                              relative.x * sy + relative.z * cy);
             vec3 rotated = vec3(yawed.x,
                                 yawed.y * cp - yawed.z * sp,
                                 yawed.y * sp + yawed.z * cp);
@@ -149,6 +152,7 @@ public sealed class GlViewportControl : OpenGlControlBase
         _yawLocation = _gl.GetUniformLocation(_program, "uYaw");
         _pitchLocation = _gl.GetUniformLocation(_program, "uPitch");
         _distanceLocation = _gl.GetUniformLocation(_program, "uDistance");
+        _targetLocation = _gl.GetUniformLocation(_program, "uTarget");
         _aspectLocation = _gl.GetUniformLocation(_program, "uAspect");
     }
 
@@ -185,6 +189,7 @@ public sealed class GlViewportControl : OpenGlControlBase
         _gl.Uniform1(_yawLocation, _camera.Yaw);
         _gl.Uniform1(_pitchLocation, _camera.Pitch);
         _gl.Uniform1(_distanceLocation, _camera.Distance);
+        _gl.Uniform3(_targetLocation, _camera.Target.X, _camera.Target.Y, _camera.Target.Z);
         _gl.Uniform1(_aspectLocation, (float)width / height);
         _gl.BindVertexArray(_vao);
         _gl.DrawArrays(PrimitiveType.Lines, 0, (uint)(GridVertices.Length / 6));
@@ -345,6 +350,14 @@ public sealed class GlViewportControl : OpenGlControlBase
     {
         _camera.Reset();
         RequestNextFrameRendering();
+    }
+
+    public bool FrameSelected()
+    {
+        if (!HasSelection) return false;
+        _camera.Focus(_sceneObjects[_selectedObjectIndex].Transform.Position);
+        RequestNextFrameRendering();
+        return true;
     }
 
     public void AddCube() => AddPrimitive(PrimitiveFactory.CreateCube());
@@ -529,7 +542,7 @@ public sealed class GlViewportControl : OpenGlControlBase
         var bestDistance = 34d * 34d;
         for (var i = 0; i < _sceneObjects.Count; i++)
         {
-            var position = _sceneObjects[i].Transform.Position;
+            var position = _sceneObjects[i].Transform.Position - _camera.Target;
             var cy = MathF.Cos(_camera.Yaw);
             var sy = MathF.Sin(_camera.Yaw);
             var cp = MathF.Cos(_camera.Pitch);
@@ -672,6 +685,7 @@ public sealed class GlViewportControl : OpenGlControlBase
 
     private Point ProjectToScreen(Vector3 position)
     {
+        position -= _camera.Target;
         var width = Math.Max(1, Bounds.Width);
         var height = Math.Max(1, Bounds.Height);
         var aspect = (float)(width / height);
