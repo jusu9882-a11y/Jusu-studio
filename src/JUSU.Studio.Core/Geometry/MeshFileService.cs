@@ -95,7 +95,7 @@ public static class MeshFileService
         var currentName = string.IsNullOrWhiteSpace(defaultName) ? "Imported OBJ" : defaultName;
         var current = new List<Vector3>();
         groups.Add((currentName, current));
-        foreach (var raw in text.Split('\\n'))
+        foreach (var raw in text.Split('\n'))
         {
             var line = raw.AsSpan().Trim();
             if (line.IsEmpty || line[0] == '#') continue;
@@ -170,7 +170,7 @@ public static class MeshFileService
         }
         var ascii = Encoding.ASCII.GetString(bytes);
         var asciiVertices = new List<Vector3>();
-        foreach (var raw in ascii.Split('\\n'))
+        foreach (var raw in ascii.Split('\n'))
         {
             var parts = raw.Trim().Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
             if (parts.Length == 4 && parts[0].Equals("vertex", StringComparison.OrdinalIgnoreCase))
