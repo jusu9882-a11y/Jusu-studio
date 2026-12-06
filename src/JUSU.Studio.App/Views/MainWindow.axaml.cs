@@ -7,12 +7,25 @@ namespace JUSU.Studio.App.Views;
 
 public partial class MainWindow : Window
 {
-    public MainWindow() => InitializeComponent();
+    private bool _refreshingSceneUi;
+
+    public MainWindow()
+    {
+        InitializeComponent();
+        Viewport.SceneChanged += (_, _) => RefreshObjectSelector();
+        RefreshObjectSelector();
+    }
 
     private void RefreshObjectSelector()
     {
-        ObjectSelector.ItemsSource = Viewport.ObjectNames;
+        _refreshingSceneUi = true;
+        var names = Viewport.ObjectNames;
+        ObjectSelector.ItemsSource = names;
         ObjectSelector.SelectedIndex = Viewport.SelectedObjectIndex;
+        HierarchyList.ItemsSource = names;
+        HierarchyList.SelectedIndex = Viewport.SelectedObjectIndex;
+        HierarchyCount.Text = $"{names.Count} OBJECT{(names.Count == 1 ? "" : "S")}";
+        _refreshingSceneUi = false;
     }
 
     private void Undo_Click(object? sender, RoutedEventArgs e) { Viewport.Undo(); RefreshObjectSelector(); }
@@ -25,8 +38,17 @@ public partial class MainWindow : Window
     private void AddCylinder_Click(object? sender, RoutedEventArgs e) { Viewport.AddCylinder(); RefreshObjectSelector(); }
     private void AddPlane_Click(object? sender, RoutedEventArgs e) { Viewport.AddPlane(); RefreshObjectSelector(); }
 
-    private void ObjectSelector_SelectionChanged(object? sender, SelectionChangedEventArgs e) =>
-        Viewport.SelectObject(ObjectSelector.SelectedIndex);
+    private void ObjectSelector_SelectionChanged(object? sender, SelectionChangedEventArgs e)
+    {
+        if (!_refreshingSceneUi && ObjectSelector.SelectedIndex >= 0)
+            Viewport.SelectObject(ObjectSelector.SelectedIndex);
+    }
+
+    private void Hierarchy_SelectionChanged(object? sender, SelectionChangedEventArgs e)
+    {
+        if (!_refreshingSceneUi && HierarchyList.SelectedIndex >= 0)
+            Viewport.SelectObject(HierarchyList.SelectedIndex);
+    }
 
     private void Transform_Click(object? sender, RoutedEventArgs e)
     {

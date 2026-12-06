@@ -32,6 +32,7 @@ public sealed class GlViewportControl : OpenGlControlBase
     private bool _pointerMoved;
     public IReadOnlyList<string> ObjectNames => _sceneObjects.Select(item => item.Name).ToArray();
     public int SelectedObjectIndex => _selectedObjectIndex;
+    public event EventHandler? SceneChanged;
     private int _yawLocation;
     private int _pitchLocation;
     private int _distanceLocation;
@@ -391,6 +392,7 @@ public sealed class GlViewportControl : OpenGlControlBase
             }
         }
         _pendingMesh = data.ToArray();
+        SceneChanged?.Invoke(this, EventArgs.Empty);
         RequestNextFrameRendering();
     }
 
