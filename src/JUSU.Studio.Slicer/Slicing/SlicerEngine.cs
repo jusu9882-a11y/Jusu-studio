@@ -125,8 +125,9 @@ public static class SlicerEngine
         for (var layerIndex = 0; layerIndex < layerCount; layerIndex++)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var plane = min.Y + Math.Min((layerIndex + 0.5f) * profile.LayerHeight, height - 0.00001f);
+            var layerBottom = layerIndex * profile.LayerHeight;
             var layerTop = Math.Min((layerIndex + 1) * profile.LayerHeight, height);
+            var plane = min.Y + (layerBottom + layerTop) * 0.5f;
             var segments = IntersectLayer(triangles, plane);
             var contours = JoinSegments(segments);
             if (contours.Count == 0) continue;
@@ -142,7 +143,7 @@ public static class SlicerEngine
 
             if (profile.InfillDensity > 0)
             {
-                var infill = BuildInfill(contours, infillSpacing);
+                var infill = BuildInfill(contours, infillSpacing, layerIndex % 2 == 0 ? MathF.PI / 4f : -MathF.PI / 4f);
                 foreach (var line in infill)
                 {
                     paths.Add(new SlicePath(line, false, true));
@@ -240,9 +241,8 @@ public static class SlicerEngine
         return loops;
     }
 
-    private static List<List<Vector2>> BuildInfill(IReadOnlyList<List<Vector2>> contours, float spacing)
+    private static List<List<Vector2>> BuildInfill(IReadOnlyList<List<Vector2>> contours, float spacing, float angle)
     {
-        var angle = MathF.PI / 4f;
         var cosine = MathF.Cos(angle);
         var sine = MathF.Sin(angle);
         var minV = float.PositiveInfinity;
