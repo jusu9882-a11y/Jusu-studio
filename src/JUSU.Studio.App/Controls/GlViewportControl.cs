@@ -35,6 +35,7 @@ public sealed class GlViewportControl : OpenGlControlBase
     private bool _pointerMoved;
     public IReadOnlyList<string> ObjectNames => _sceneObjects.Select(item => item.Name).ToArray();
     public int SelectedObjectIndex => _selectedObjectIndex;
+    public SceneTransform? SelectedTransform => HasSelection ? _sceneObjects[_selectedObjectIndex].Transform : null;
     public event EventHandler? SceneChanged;
     private int _yawLocation;
     private int _pitchLocation;
@@ -367,6 +368,22 @@ public sealed class GlViewportControl : OpenGlControlBase
         _selectedObjectIndex = index;
         RebuildSceneMesh();
     }
+
+    public void SetSelectedTransform(SceneTransform transform)
+    {
+        ArgumentNullException.ThrowIfNull(transform);
+        if (!HasSelection) return;
+        if (!IsFinite(transform.Position) || !IsFinite(transform.RotationDegrees) || !IsFinite(transform.Scale) ||
+            transform.Scale.X <= 0 || transform.Scale.Y <= 0 || transform.Scale.Z <= 0 ||
+            transform.Scale.X > 20 || transform.Scale.Y > 20 || transform.Scale.Z > 20)
+            throw new ArgumentOutOfRangeException(nameof(transform), "Transform values must be finite and scale must be greater than 0 and no more than 20.");
+        SaveUndoState();
+        _sceneObjects[_selectedObjectIndex].Transform = transform;
+        RebuildSceneMesh();
+    }
+
+    private static bool IsFinite(Vector3 value) =>
+        float.IsFinite(value.X) && float.IsFinite(value.Y) && float.IsFinite(value.Z);
 
     public void MoveSelected(Vector3 delta)
     {
