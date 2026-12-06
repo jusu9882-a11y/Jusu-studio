@@ -22,6 +22,8 @@ public sealed class GlViewportControl : OpenGlControlBase
     private uint _vbo;
     private uint _meshVbo;
     private uint _meshVao;
+    private uint _gizmoVao;
+    private uint _gizmoVbo;
     private int _meshVertexCount;
     private float[]? _pendingMesh;
     private readonly List<SceneObject> _sceneObjects = [];
@@ -39,6 +41,11 @@ public sealed class GlViewportControl : OpenGlControlBase
     private int _aspectLocation;
     private bool _dragging;
     private Point _lastPointer;
+    private int _gizmoAxis = -1;
+    private Vector2 _gizmoScreenDirection;
+    private float _gizmoWorldPerPixel;
+    private Point _gizmoStartPointer;
+    private Vector3 _gizmoStartPosition;
     private readonly OrbitCamera _camera = new();
 
     private sealed record ObjectState(string Name, MeshData Mesh, SceneTransform Transform);
@@ -93,6 +100,8 @@ public sealed class GlViewportControl : OpenGlControlBase
         _vbo = _gl.GenBuffer();
         _meshVbo = _gl.GenBuffer();
         _meshVao = _gl.GenVertexArray();
+        _gizmoVbo = _gl.GenBuffer();
+        _gizmoVao = _gl.GenVertexArray();
 
         _gl.BindVertexArray(_vao);
         _gl.BindBuffer(BufferTargetARB.ArrayBuffer, _vbo);
@@ -118,6 +127,15 @@ public sealed class GlViewportControl : OpenGlControlBase
             _gl.VertexAttribPointer(0, 3, VertexAttribPointerType.Float, false, 6 * sizeof(float), (void*)0);
             _gl.VertexAttribPointer(1, 3, VertexAttribPointerType.Float, false, 6 * sizeof(float), (void*)(3 * sizeof(float)));
         }
+        _gl.BindVertexArray(_gizmoVao);
+        _gl.BindBuffer(BufferTargetARB.ArrayBuffer, _gizmoVbo);
+        _gl.EnableVertexAttribArray(0);
+        _gl.EnableVertexAttribArray(1);
+        unsafe
+        {
+            _gl.VertexAttribPointer(0, 3, VertexAttribPointerType.Float, false, 6 * sizeof(float), (void*)0);
+            _gl.VertexAttribPointer(1, 3, VertexAttribPointerType.Float, false, 6 * sizeof(float), (void*)(3 * sizeof(float)));
+        }
         _gl.BindVertexArray(_vao);
 
         _yawLocation = _gl.GetUniformLocation(_program, "uYaw");
@@ -131,7 +149,9 @@ public sealed class GlViewportControl : OpenGlControlBase
         if (_gl is null) return;
         _gl.DeleteBuffer(_vbo);
         _gl.DeleteBuffer(_meshVbo);
+        _gl.DeleteBuffer(_gizmoVbo);
         _gl.DeleteVertexArray(_meshVao);
+        _gl.DeleteVertexArray(_gizmoVao);
         _gl.DeleteVertexArray(_vao);
         _gl.DeleteProgram(_program);
         _gl.Dispose();
@@ -141,7 +161,7 @@ public sealed class GlViewportControl : OpenGlControlBase
     protected override void OnOpenGlLost()
     {
         _gl = null;
-        _program = _vao = _vbo = _meshVbo = _meshVao = 0;
+        _program = _vao = _vbo = _meshVbo = _meshVao = _gizmoVbo = _gizmoVao = 0;
     }
 
     protected override void OnOpenGlRender(GlInterface gl, int fb)
@@ -172,6 +192,9 @@ public sealed class GlViewportControl : OpenGlControlBase
             _gl.DrawArrays(PrimitiveType.Triangles, 0, (uint)_meshVertexCount);
             _gl.BindVertexArray(_vao);
         }
+
+        if (HasSelection)
+            DrawTransformGizmo();
     }
 
     protected override void OnPointerPressed(PointerPressedEventArgs e)
@@ -182,6 +205,7 @@ public sealed class GlViewportControl : OpenGlControlBase
             _dragging = true;
             _pointerMoved = false;
             _pointerDown = _lastPointer = e.GetPosition(this);
+            _gizmoAxis = TryBeginGizmoDrag(_pointerDown);
             e.Pointer.Capture(this);
             e.Handled = true;
         }
@@ -190,9 +214,10 @@ public sealed class GlViewportControl : OpenGlControlBase
     protected override void OnPointerReleased(PointerReleasedEventArgs e)
     {
         base.OnPointerReleased(e);
-        if (_dragging && !_pointerMoved)
+        if (_dragging && !_pointerMoved && _gizmoAxis < 0)
             TrySelectAt(e.GetPosition(this));
         _dragging = false;
+        _gizmoAxis = -1;
         e.Pointer.Capture(null);
     }
 
@@ -201,6 +226,19 @@ public sealed class GlViewportControl : OpenGlControlBase
         base.OnPointerMoved(e);
         if (!_dragging) return;
         var current = e.GetPosition(this);
+        if (_gizmoAxis >= 0)
+        {
+            _pointerMoved = true;
+            var delta = (float)((current.X - _gizmoStartPointer.X) * _gizmoScreenDirection.X
+                              + (current.Y - _gizmoStartPointer.Y) * _gizmoScreenDirection.Y)
+                        * _gizmoWorldPerPixel;
+            var axis = AxisVector(_gizmoAxis);
+            _sceneObjects[_selectedObjectIndex].Transform =
+                _sceneObjects[_selectedObjectIndex].Transform with
+                { Position = _gizmoStartPosition + axis * delta };
+            RebuildSceneMesh();
+            return;
+        }
         if (Math.Abs(current.X - _pointerDown.X) + Math.Abs(current.Y - _pointerDown.Y) > 5)
             _pointerMoved = true;
         if (!_pointerMoved) return;
@@ -373,6 +411,102 @@ public sealed class GlViewportControl : OpenGlControlBase
         }
         if (bestIndex >= 0) SelectObject(bestIndex);
     }
+
+    private int TryBeginGizmoDrag(Point pointer)
+    {
+        if (!HasSelection) return -1;
+        var origin = _sceneObjects[_selectedObjectIndex].Transform.Position;
+        var projectedOrigin = ProjectToScreen(origin);
+        var bestAxis = -1;
+        var bestDistance = 13d;
+        for (var axis = 0; axis < 3; axis++)
+        {
+            var projectedEnd = ProjectToScreen(origin + AxisVector(axis) * 1.6f);
+            var dx = projectedEnd.X - projectedOrigin.X;
+            var dy = projectedEnd.Y - projectedOrigin.Y;
+            var lengthSquared = dx * dx + dy * dy;
+            if (lengthSquared < 16) continue;
+            var t = Math.Clamp(((pointer.X - projectedOrigin.X) * dx
+                              + (pointer.Y - projectedOrigin.Y) * dy) / lengthSquared, 0, 1);
+            var closestX = projectedOrigin.X + t * dx;
+            var closestY = projectedOrigin.Y + t * dy;
+            var distance = Math.Sqrt(Math.Pow(pointer.X - closestX, 2) + Math.Pow(pointer.Y - closestY, 2));
+            if (distance < bestDistance)
+            {
+                bestDistance = distance;
+                bestAxis = axis;
+                var length = Math.Sqrt(lengthSquared);
+                _gizmoScreenDirection = new Vector2((float)(dx / length), (float)(dy / length));
+                _gizmoWorldPerPixel = 1.6f / (float)length;
+            }
+        }
+
+        if (bestAxis >= 0)
+        {
+            SaveUndoState();
+            _gizmoStartPointer = pointer;
+            _gizmoStartPosition = origin;
+        }
+        return bestAxis;
+    }
+
+    private void DrawTransformGizmo()
+    {
+        if (_gl is null || !HasSelection) return;
+        var origin = _sceneObjects[_selectedObjectIndex].Transform.Position;
+        var vertices = new List<float>(54);
+        AddGizmoLine(vertices, origin, origin + Vector3.UnitX * 1.6f, 1f, 0.22f, 0.2f);
+        AddGizmoLine(vertices, origin, origin + Vector3.UnitY * 1.6f, 0.25f, 0.9f, 0.35f);
+        AddGizmoLine(vertices, origin, origin + Vector3.UnitZ * 1.6f, 0.2f, 0.55f, 1f);
+        _gl.BindBuffer(BufferTargetARB.ArrayBuffer, _gizmoVbo);
+        var data = vertices.ToArray();
+        unsafe
+        {
+            fixed (float* pointer = data)
+                _gl.BufferData(BufferTargetARB.ArrayBuffer, (nuint)(data.Length * sizeof(float)), pointer, BufferUsageARB.DynamicDraw);
+        }
+        _gl.Disable(EnableCap.DepthTest);
+        _gl.BindVertexArray(_gizmoVao);
+        _gl.LineWidth(4f);
+        _gl.DrawArrays(PrimitiveType.Lines, 0, (uint)(data.Length / 6));
+        _gl.LineWidth(1f);
+        _gl.BindVertexArray(_vao);
+        _gl.Enable(EnableCap.DepthTest);
+    }
+
+    private static void AddGizmoLine(List<float> output, Vector3 start, Vector3 end,
+        float red, float green, float blue)
+    {
+        output.AddRange([start.X, start.Y, start.Z, red, green, blue]);
+        output.AddRange([end.X, end.Y, end.Z, red, green, blue]);
+    }
+
+    private Point ProjectToScreen(Vector3 position)
+    {
+        var width = Math.Max(1, Bounds.Width);
+        var height = Math.Max(1, Bounds.Height);
+        var aspect = (float)(width / height);
+        var cy = MathF.Cos(_camera.Yaw);
+        var sy = MathF.Sin(_camera.Yaw);
+        var cp = MathF.Cos(_camera.Pitch);
+        var sp = MathF.Sin(_camera.Pitch);
+        var yawX = position.X * cy - position.Z * sy;
+        var yawZ = position.X * sy + position.Z * cy;
+        var rotatedY = position.Y * cp - yawZ * sp;
+        var rotatedZ = position.Y * sp + yawZ * cp;
+        var depth = rotatedZ + _camera.Distance;
+        if (depth <= 0.1f) return new Point(-10000, -10000);
+        var ndcX = yawX / (aspect * depth);
+        var ndcY = rotatedY / depth;
+        return new Point((ndcX + 1f) * 0.5f * width, (1f - ndcY) * 0.5f * height);
+    }
+
+    private static Vector3 AxisVector(int axis) => axis switch
+    {
+        0 => Vector3.UnitX,
+        1 => Vector3.UnitY,
+        _ => Vector3.UnitZ
+    };
 
     private void RebuildSceneMesh()
     {
