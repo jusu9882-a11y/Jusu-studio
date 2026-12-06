@@ -326,6 +326,12 @@ public partial class MainWindow : Window
             Viewport.MoveSelected(direction == "left" ? new Vector3(-0.1f, 0, 0) : new Vector3(0.1f, 0, 0));
     }
 
+    private void FrameSelected_Click(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is MainWindowViewModel vm)
+            vm.ProjectStatus = Viewport.FrameSelected() ? "Viewport centered on selected object." : "Select an object to frame it.";
+    }
+
     private void ResetView_Click(object? sender, RoutedEventArgs e) => Viewport.ResetView();
 
     private void GizmoMode_Click(object? sender, RoutedEventArgs e)
