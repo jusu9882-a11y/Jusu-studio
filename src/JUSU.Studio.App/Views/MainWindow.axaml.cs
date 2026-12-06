@@ -1,6 +1,7 @@
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using JUSU.Studio.App.ViewModels;
+using JUSU.Studio.Core.Geometry;
 using Avalonia.Platform.Storage;
 using System.Numerics;
 
