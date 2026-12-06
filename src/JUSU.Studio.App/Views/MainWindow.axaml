@@ -1,5 +1,7 @@
-<Window xmlns="https://github.com/avaloniaui"
+ <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="using:JUSU.Studio.App.Controls"
+        x:Name="MainWindowRoot"
         x:Class="JUSU.Studio.App.Views.MainWindow"
         Title="JUSU Studio"
         Width="1440" Height="900"
@@ -35,14 +37,85 @@
           <TextBlock Text="{Binding ActiveWorkspace}" FontSize="26" FontWeight="SemiBold" />
           <TextBlock Text="A clear workspace for your 3D creation process." Foreground="#929DB2" />
         </StackPanel>
-        <Button Grid.Column="1" Content="New project" VerticalAlignment="Center" />
-      </Grid>
-      <Border Grid.Row="1" Background="#171923" CornerRadius="12" Padding="28">
-        <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="12" MaxWidth="520">
-          <TextBlock Text="3D WORKSPACE" FontSize="12" FontWeight="Bold" Foreground="#AAB3C5" HorizontalAlignment="Center" />
-          <TextBlock Text="Your creative space starts here." FontSize="22" FontWeight="SemiBold" Foreground="White" HorizontalAlignment="Center" />
-          <TextBlock Text="The application foundation is in place. The interactive 3D viewport, modelling tools, slicer, and printer workflows will be added as real modules in the next milestones." TextWrapping="Wrap" TextAlignment="Center" Foreground="#AAB3C5" />
+        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+          <Button Content="New Save" Click="SaveProject_Click" />
+          <Button Content="Open" Click="OpenProject_Click" />
+          <Button Content="Import OBJ/STL/GLB" Click="ImportMesh_Click" />
+          <Button Content="Export OBJ" Click="ExportObj_Click" />
+          <Button Content="Export STL" Click="ExportStl_Click" />
+          <Button Content="Export GLB" Click="ExportGlb_Click" />
+          <Button Content="Slice &amp; Export G-code" Click="SliceGCode_Click" />
+          <Button Content="Preview Slice" Click="PreviewSlice_Click" />
+          <Button Content="Undo" Click="Undo_Click" />
+          <Button Content="Redo" Click="Redo_Click" />
+          <Button Content="Duplicate" Click="Duplicate_Click" />
+          <Button Content="Delete" Click="Delete_Click" />
+          <Button Content="＋ Cube" Click="AddCube_Click" />
+          <Button Content="Sphere" Click="AddSphere_Click" />
+          <Button Content="Cylinder" Click="AddCylinder_Click" />
+          <Button Content="Plane" Click="AddPlane_Click" />
+          <ComboBox x:Name="ObjectSelector" Width="145" PlaceholderText="Select object" SelectionChanged="ObjectSelector_SelectionChanged" />
+          <Button Content="X −" CommandParameter="left" Click="Transform_Click" />
+          <Button Content="X +" CommandParameter="right" Click="Transform_Click" />
+          <Button Content="Move Gizmo" CommandParameter="Move" Click="GizmoMode_Click" />
+          <Button Content="Rotate Gizmo" CommandParameter="Rotate" Click="GizmoMode_Click" />
+          <Button Content="Scale Gizmo" CommandParameter="Scale" Click="GizmoMode_Click" />
+          <Button Content="Rotate +15°" Click="Rotate_Click" />
+          <Button Content="Scale +" Click="ScaleUp_Click" />
+          <Button Content="Scale −" Click="ScaleDown_Click" />
         </StackPanel>
+      </Grid>
+      <Border Grid.Row="1" Background="#171923" CornerRadius="12" ClipToBounds="True">
+        <Grid ColumnDefinitions="*,250">
+          <Grid Grid.Column="0" RowDefinitions="*,Auto">
+            <local:GlViewportControl x:Name="Viewport" Grid.Row="0" />
+            <Border Grid.Row="1" Background="#202432" Padding="14,9">
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Text="3D VIEWPORT  ·  ADD SHAPES  ·  LEFT-DRAG TO ORBIT  ·  SCROLL TO ZOOM"
+                           Foreground="#AAB3C5" FontSize="10" VerticalAlignment="Center" />
+                <TextBlock Grid.Column="1" Text="OPENGL"
+                           Foreground="#79C7A5" FontSize="10" VerticalAlignment="Center" />
+              </Grid>
+            </Border>
+          </Grid>
+          <Grid Grid.Column="1" RowDefinitions="Auto,Auto,*,Auto" Background="#202432">
+            <TextBlock Text="SCENE HIERARCHY" Foreground="#AAB3C5" FontSize="11"
+                       FontWeight="Bold" Margin="14,14,12,10" />
+            <TextBlock x:Name="HierarchyCount" Grid.Row="1" Text="0 OBJECTS"
+                       Foreground="#7E899D" FontSize="10" Margin="14,0,12,8" />
+            <ListBox x:Name="HierarchyList" Grid.Row="2"
+                     Background="Transparent" BorderThickness="0" Margin="8,0,8,8"
+                     SelectionChanged="Hierarchy_SelectionChanged" />
+            <Border Grid.Row="3" Background="#171923" Padding="12" BorderThickness="0,1,0,0" BorderBrush="#343B4D">
+              <ScrollViewer MaxHeight="335" VerticalScrollBarVisibility="Auto">
+                <StackPanel Spacing="7">
+                  <TextBlock Text="PRINT PROFILE" Foreground="#AAB3C5" FontSize="11" FontWeight="Bold" />
+                  <TextBlock Text="Layer height (mm)" Foreground="#929DB2" FontSize="10" />
+                  <TextBox Text="{Binding LayerHeight, Mode=TwoWay}" Watermark="0.20" />
+                  <TextBlock Text="Nozzle diameter (mm)" Foreground="#929DB2" FontSize="10" />
+                  <TextBox Text="{Binding NozzleDiameter, Mode=TwoWay}" Watermark="0.40" />
+                  <TextBlock Text="Filament diameter (mm)" Foreground="#929DB2" FontSize="10" />
+                  <TextBox Text="{Binding FilamentDiameter, Mode=TwoWay}" Watermark="1.75" />
+                  <TextBlock Text="Infill density (%)" Foreground="#929DB2" FontSize="10" />
+                  <TextBox Text="{Binding InfillDensity, Mode=TwoWay}" Watermark="15" />
+                  <TextBlock Text="Print speed (mm/s)" Foreground="#929DB2" FontSize="10" />
+                  <TextBox Text="{Binding PrintSpeed, Mode=TwoWay}" Watermark="45" />
+                  <TextBlock Text="Travel speed (mm/s)" Foreground="#929DB2" FontSize="10" />
+                  <TextBox Text="{Binding TravelSpeed, Mode=TwoWay}" Watermark="150" />
+                  <TextBlock Text="Bed width (mm)" Foreground="#929DB2" FontSize="10" />
+                  <TextBox Text="{Binding BedWidth, Mode=TwoWay}" Watermark="220" />
+                  <TextBlock Text="Bed depth (mm)" Foreground="#929DB2" FontSize="10" />
+                  <TextBox Text="{Binding BedDepth, Mode=TwoWay}" Watermark="220" />
+                  <TextBlock Text="Nozzle temperature (°C)" Foreground="#929DB2" FontSize="10" />
+                  <TextBox Text="{Binding NozzleTemperature, Mode=TwoWay}" Watermark="200" />
+                  <TextBlock Text="Bed temperature (°C)" Foreground="#929DB2" FontSize="10" />
+                  <TextBox Text="{Binding BedTemperature, Mode=TwoWay}" Watermark="60" />
+                  <TextBlock Text="Changes apply to the next G-code export." Foreground="#7E899D" FontSize="10" TextWrapping="Wrap" />
+                </StackPanel>
+              </ScrollViewer>
+            </Border>
+          </Grid>
+        </Grid>
       </Border>
     </Grid>
   </Grid>

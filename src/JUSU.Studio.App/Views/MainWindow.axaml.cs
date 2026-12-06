@@ -1,12 +1,266 @@
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using JUSU.Studio.App.ViewModels;
+using JUSU.Studio.Core.Geometry;
+using JUSU.Studio.Core.Scene;
+using JUSU.Studio.Slicer.Slicing;
+using Avalonia.Platform.Storage;
+using System.Numerics;
 
 namespace JUSU.Studio.App.Views;
 
 public partial class MainWindow : Window
 {
-    public MainWindow() => InitializeComponent();
+    private bool _refreshingSceneUi;
+    private static readonly FilePickerFileType MeshImportFileType = new("3D Mesh (OBJ/STL/GLB)")
+    {
+        Patterns = ["*.obj", "*.stl", "*.glb"]
+    };
+    private static readonly FilePickerFileType ObjExportFileType = new("Wavefront OBJ")
+    {
+        Patterns = ["*.obj"]
+    };
+    private static readonly FilePickerFileType StlExportFileType = new("STL Mesh")
+    {
+        Patterns = ["*.stl"]
+    };
+    private static readonly FilePickerFileType GlbExportFileType = new("glTF Binary")
+    {
+        Patterns = ["*.glb"]
+    };
+    private static readonly FilePickerFileType GCodeFileType = new("G-code")
+    {
+        Patterns = ["*.gcode", "*.gco"]
+    };
+    private static readonly FilePickerFileType JusuProjectFileType = new("JUSU Studio Project")
+    {
+        Patterns = ["*.jusu"]
+    };
+
+    public MainWindow()
+    {
+        InitializeComponent();
+        Viewport.SceneChanged += (_, _) => RefreshObjectSelector();
+        RefreshObjectSelector();
+    }
+
+    private void RefreshObjectSelector()
+    {
+        _refreshingSceneUi = true;
+        var names = Viewport.ObjectNames;
+        ObjectSelector.ItemsSource = names;
+        ObjectSelector.SelectedIndex = Viewport.SelectedObjectIndex;
+        HierarchyList.ItemsSource = names;
+        HierarchyList.SelectedIndex = Viewport.SelectedObjectIndex;
+        HierarchyCount.Text = $"{names.Count} OBJECT{(names.Count == 1 ? "" : "S")}";
+        _refreshingSceneUi = false;
+    }
+
+    private async void ImportMesh_Click(object? sender, RoutedEventArgs e)
+    {
+        try
+        {
+            var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+            {
+                Title = "Import 3D Mesh",
+                AllowMultiple = true,
+                FileTypeFilter = [MeshImportFileType]
+            });
+            var importedItems = new List<SceneObject>();
+            foreach (var file in files)
+            {
+                await using var stream = await file.OpenReadAsync();
+                var imported = await MeshFileService.ImportAsync(stream, file.Name);
+                importedItems.AddRange(imported);
+            }
+            Viewport.ImportMeshes(importedItems);
+            RefreshObjectSelector();
+            if (DataContext is MainWindowViewModel vm) vm.ProjectStatus = files.Count == 0 ? vm.ProjectStatus : $"Imported {files.Count} mesh file(s)";
+        }
+        catch (Exception ex)
+        {
+            if (DataContext is MainWindowViewModel vm) vm.ProjectStatus = $"Import failed: {ex.Message}";
+        }
+    }
+
+    private async void ExportObj_Click(object? sender, RoutedEventArgs e) => await ExportMeshAsync(ObjExportFileType, true);
+    private async void ExportStl_Click(object? sender, RoutedEventArgs e) => await ExportMeshAsync(StlExportFileType, false);
+    private async void ExportGlb_Click(object? sender, RoutedEventArgs e) => await ExportGlbAsync();
+    private async void SliceGCode_Click(object? sender, RoutedEventArgs e) => await SliceGCodeAsync();
+
+    private void PreviewSlice_Click(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is not MainWindowViewModel vm) return;
+        if (!vm.TryCreatePrintProfile(out var profile, out var validationError))
+        {
+            vm.ProjectStatus = $"Invalid print profile: {validationError}";
+            return;
+        }
+
+        try
+        {
+            var result = Viewport.CreateSlicePreview(profile);
+            var preview = new SlicePreviewWindow(result, profile) { WindowStartupLocation = WindowStartupLocation.CenterOwner };
+            preview.Show(this);
+            vm.ProjectStatus = $"Slice preview ready · {result.Layers.Count} layers · {result.TriangleCount:N0} triangles";
+        }
+        catch (Exception ex)
+        {
+            vm.ProjectStatus = $"Preview failed: {ex.Message}";
+        }
+    }
+
+    private async Task SliceGCodeAsync()
+    {
+        if (DataContext is not MainWindowViewModel vm)
+            return;
+        if (!vm.TryCreatePrintProfile(out var profile, out var validationError))
+        {
+            vm.ProjectStatus = $"Invalid print profile: {validationError}";
+            return;
+        }
+
+        try
+        {
+            var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+            {
+                Title = "Slice Scene and Export G-code",
+                SuggestedFileName = "JUSU-Print.gcode",
+                FileTypeChoices = [GCodeFileType]
+            });
+            if (file is null) return;
+            await using var stream = await file.OpenWriteAsync();
+            var result = await Viewport.SliceToGCodeAsync(stream, profile);
+            vm.ProjectStatus = $"G-code exported · {result.Layers.Count} layers · {result.FilamentLengthMm / 1000f:F2} m filament · {result.EstimatedTimeSeconds / 60d:F0} min estimate";
+        }
+        catch (Exception ex)
+        {
+            vm.ProjectStatus = $"Slicing failed: {ex.Message}";
+        }
+    }
+
+    private async Task ExportGlbAsync()
+    {
+        try
+        {
+            var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+            {
+                Title = "Export glTF Binary",
+                SuggestedFileName = "Scene.glb",
+                FileTypeChoices = [GlbExportFileType]
+            });
+            if (file is null) return;
+            await using var stream = await file.OpenWriteAsync();
+            await Viewport.ExportGlbAsync(stream);
+            if (DataContext is MainWindowViewModel vm) vm.ProjectStatus = $"Exported: {file.Name}";
+        }
+        catch (Exception ex)
+        {
+            if (DataContext is MainWindowViewModel vm) vm.ProjectStatus = $"Export failed: {ex.Message}";
+        }
+    }
+
+    private async Task ExportMeshAsync(FilePickerFileType fileType, bool obj)
+    {
+        try
+        {
+            var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+            {
+                Title = obj ? "Export Wavefront OBJ" : "Export STL",
+                SuggestedFileName = obj ? "Scene.obj" : "Scene.stl",
+                FileTypeChoices = [fileType]
+            });
+            if (file is null) return;
+            await using var stream = await file.OpenWriteAsync();
+            if (obj) await Viewport.ExportObjAsync(stream);
+            else await Viewport.ExportStlAsync(stream);
+            if (DataContext is MainWindowViewModel vm) vm.ProjectStatus = $"Exported: {file.Name}";
+        }
+        catch (Exception ex)
+        {
+            if (DataContext is MainWindowViewModel vm) vm.ProjectStatus = $"Export failed: {ex.Message}";
+        }
+    }
+
+    private async void SaveProject_Click(object? sender, RoutedEventArgs e)
+    {
+        try
+        {
+            var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+            {
+                Title = "Save JUSU Studio Project",
+                SuggestedFileName = "Untitled.jusu",
+                FileTypeChoices = [JusuProjectFileType]
+            });
+            if (file is null) return;
+            await using var stream = await file.OpenWriteAsync();
+            await Viewport.SaveProjectAsync(stream);
+            if (DataContext is MainWindowViewModel vm) vm.ProjectStatus = $"Saved: {file.Name}";
+        }
+        catch (Exception ex)
+        {
+            if (DataContext is MainWindowViewModel vm) vm.ProjectStatus = $"Save failed: {ex.Message}";
+        }
+    }
+
+    private async void OpenProject_Click(object? sender, RoutedEventArgs e)
+    {
+        try
+        {
+            var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+            {
+                Title = "Open JUSU Studio Project",
+                AllowMultiple = false,
+                FileTypeFilter = [JusuProjectFileType]
+            });
+            if (files.Count == 0) return;
+            await using var stream = await files[0].OpenReadAsync();
+            await Viewport.LoadProjectAsync(stream);
+            RefreshObjectSelector();
+            if (DataContext is MainWindowViewModel vm) vm.ProjectStatus = $"Opened: {files[0].Name}";
+        }
+        catch (Exception ex)
+        {
+            if (DataContext is MainWindowViewModel vm) vm.ProjectStatus = $"Open failed: {ex.Message}";
+        }
+    }
+
+    private void Undo_Click(object? sender, RoutedEventArgs e) { Viewport.Undo(); RefreshObjectSelector(); }
+    private void Redo_Click(object? sender, RoutedEventArgs e) { Viewport.Redo(); RefreshObjectSelector(); }
+    private void Duplicate_Click(object? sender, RoutedEventArgs e) { Viewport.DuplicateSelected(); RefreshObjectSelector(); }
+    private void Delete_Click(object? sender, RoutedEventArgs e) { Viewport.DeleteSelected(); RefreshObjectSelector(); }
+
+    private void AddCube_Click(object? sender, RoutedEventArgs e) { Viewport.AddCube(); RefreshObjectSelector(); }
+    private void AddSphere_Click(object? sender, RoutedEventArgs e) { Viewport.AddSphere(); RefreshObjectSelector(); }
+    private void AddCylinder_Click(object? sender, RoutedEventArgs e) { Viewport.AddCylinder(); RefreshObjectSelector(); }
+    private void AddPlane_Click(object? sender, RoutedEventArgs e) { Viewport.AddPlane(); RefreshObjectSelector(); }
+
+    private void ObjectSelector_SelectionChanged(object? sender, SelectionChangedEventArgs e)
+    {
+        if (!_refreshingSceneUi && ObjectSelector.SelectedIndex >= 0)
+            Viewport.SelectObject(ObjectSelector.SelectedIndex);
+    }
+
+    private void Hierarchy_SelectionChanged(object? sender, SelectionChangedEventArgs e)
+    {
+        if (!_refreshingSceneUi && HierarchyList.SelectedIndex >= 0)
+            Viewport.SelectObject(HierarchyList.SelectedIndex);
+    }
+
+    private void Transform_Click(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Button { CommandParameter: string direction })
+            Viewport.MoveSelected(direction == "left" ? new Vector3(-0.1f, 0, 0) : new Vector3(0.1f, 0, 0));
+    }
+
+    private void GizmoMode_Click(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Button { CommandParameter: string mode }) Viewport.SetGizmoMode(mode);
+    }
+
+    private void Rotate_Click(object? sender, RoutedEventArgs e) => Viewport.RotateSelected(new Vector3(0, 15, 0));
+    private void ScaleUp_Click(object? sender, RoutedEventArgs e) => Viewport.ScaleSelected(1.1f);
+    private void ScaleDown_Click(object? sender, RoutedEventArgs e) => Viewport.ScaleSelected(0.9f);
 
     private void Workspace_Click(object? sender, RoutedEventArgs e)
     {
