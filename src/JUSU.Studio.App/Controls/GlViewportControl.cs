@@ -22,10 +22,13 @@ public sealed class GlViewportControl : OpenGlControlBase
     private uint _vbo;
     private uint _meshVbo;
     private uint _meshVao;
-    private readonly List<float> _meshVertices = [];
     private int _meshVertexCount;
     private float[]? _pendingMesh;
-    private readonly List<MeshData> _meshes = [];
+    private readonly List<SceneObject> _sceneObjects = [];
+    private int _selectedObjectIndex = -1;
+    private Point _pointerDown;
+    private bool _pointerMoved;
+    public IReadOnlyList<string> ObjectNames => _sceneObjects.Select(item => item.Name).ToArray();
     private int _yawLocation;
     private int _pitchLocation;
     private int _distanceLocation;
@@ -170,7 +173,8 @@ public sealed class GlViewportControl : OpenGlControlBase
         if (e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
         {
             _dragging = true;
-            _lastPointer = e.GetPosition(this);
+            _pointerMoved = false;
+            _pointerDown = _lastPointer = e.GetPosition(this);
             e.Pointer.Capture(this);
             e.Handled = true;
         }
@@ -179,6 +183,8 @@ public sealed class GlViewportControl : OpenGlControlBase
     protected override void OnPointerReleased(PointerReleasedEventArgs e)
     {
         base.OnPointerReleased(e);
+        if (_dragging && !_pointerMoved)
+            TrySelectAt(e.GetPosition(this));
         _dragging = false;
         e.Pointer.Capture(null);
     }
@@ -188,6 +194,9 @@ public sealed class GlViewportControl : OpenGlControlBase
         base.OnPointerMoved(e);
         if (!_dragging) return;
         var current = e.GetPosition(this);
+        if (Math.Abs(current.X - _pointerDown.X) + Math.Abs(current.Y - _pointerDown.Y) > 5)
+            _pointerMoved = true;
+        if (!_pointerMoved) return;
         _camera.Orbit((float)(current.X - _lastPointer.X), (float)(current.Y - _lastPointer.Y));
         _lastPointer = current;
         RequestNextFrameRendering();
@@ -257,6 +266,43 @@ public sealed class GlViewportControl : OpenGlControlBase
     }
 
     private bool HasSelection => _selectedObjectIndex >= 0 && _selectedObjectIndex < _sceneObjects.Count;
+
+    private void TrySelectAt(Point pointer)
+    {
+        if (_sceneObjects.Count == 0) return;
+        var width = Math.Max(1, Bounds.Width);
+        var height = Math.Max(1, Bounds.Height);
+        var aspect = (float)(width / height);
+        var bestIndex = -1;
+        var bestDistance = 34d * 34d;
+        for (var i = 0; i < _sceneObjects.Count; i++)
+        {
+            var position = _sceneObjects[i].Transform.Position;
+            var cy = MathF.Cos(_camera.Yaw);
+            var sy = MathF.Sin(_camera.Yaw);
+            var cp = MathF.Cos(_camera.Pitch);
+            var sp = MathF.Sin(_camera.Pitch);
+            var yawX = position.X * cy - position.Z * sy;
+            var yawZ = position.X * sy + position.Z * cy;
+            var rotatedY = position.Y * cp - yawZ * sp;
+            var rotatedZ = position.Y * sp + yawZ * cp;
+            var depth = rotatedZ + _camera.Distance;
+            if (depth <= 0.1f) continue;
+            var ndcX = yawX / (aspect * depth);
+            var ndcY = rotatedY / depth;
+            var screenX = (ndcX + 1f) * 0.5f * width;
+            var screenY = (1f - ndcY) * 0.5f * height;
+            var dx = screenX - pointer.X;
+            var dy = screenY - pointer.Y;
+            var distance = dx * dx + dy * dy;
+            if (distance < bestDistance)
+            {
+                bestDistance = distance;
+                bestIndex = i;
+            }
+        }
+        if (bestIndex >= 0) SelectObject(bestIndex);
+    }
 
     private void RebuildSceneMesh()
     {
