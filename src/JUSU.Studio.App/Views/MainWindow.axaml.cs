@@ -2,6 +2,7 @@ using Avalonia.Controls;
 using Avalonia.Interactivity;
 using JUSU.Studio.App.ViewModels;
 using JUSU.Studio.Core.Geometry;
+using JUSU.Studio.Core.Scene;
 using Avalonia.Platform.Storage;
 using System.Numerics;
 
@@ -56,12 +57,14 @@ public partial class MainWindow : Window
                 AllowMultiple = true,
                 FileTypeFilter = [MeshImportFileType]
             });
+            var importedItems = new List<SceneObject>();
             foreach (var file in files)
             {
                 await using var stream = await file.OpenReadAsync();
                 var imported = await MeshFileService.ImportAsync(stream, file.Name);
-                Viewport.ImportMeshes(imported);
+                importedItems.AddRange(imported);
             }
+            Viewport.ImportMeshes(importedItems);
             RefreshObjectSelector();
             if (DataContext is MainWindowViewModel vm) vm.ProjectStatus = files.Count == 0 ? vm.ProjectStatus : $"Imported {files.Count} mesh file(s)";
         }

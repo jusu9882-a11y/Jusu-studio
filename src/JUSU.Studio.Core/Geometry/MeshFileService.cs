@@ -97,8 +97,9 @@ public static class MeshFileService
         groups.Add((currentName, current));
         foreach (var raw in text.Split('\n'))
         {
-            var line = raw.AsSpan().Trim();
-            if (line.IsEmpty || line[0] == '#') continue;
+            var lineText = raw.Split('#', 2)[0].Trim().Replace('\t', ' ');
+            var line = lineText.AsSpan();
+            if (line.IsEmpty) continue;
             var separator = line.IndexOf(' ');
             if (separator < 0) continue;
             var keyword = line[..separator];
