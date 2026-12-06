@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Numerics;
 using System.Text;
+using JUSU.Studio.Core.Scene;
 
 namespace JUSU.Studio.Core.Geometry;
 
@@ -9,7 +10,7 @@ public static class MeshFileService
 {
     private const int MaximumTriangles = 2_000_000;
 
-    public static async Task<IReadOnlyList<Scene.SceneObject>> ImportAsync(
+    public static async Task<IReadOnlyList<SceneObject>> ImportAsync(
         Stream source, string fileName, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(source);
