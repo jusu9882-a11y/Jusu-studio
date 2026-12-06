@@ -60,7 +60,12 @@ public partial class MainWindow : Window
 
     private void SyncTransformInspector()
     {
-        if (DataContext is not MainWindowViewModel vm || Viewport.SelectedTransform is not { } transform) return;
+        if (DataContext is not MainWindowViewModel vm) return;
+        vm.SelectedObjectName = Viewport.SelectedObjectIndex >= 0 &&
+            Viewport.SelectedObjectIndex < Viewport.ObjectNames.Count
+            ? Viewport.ObjectNames[Viewport.SelectedObjectIndex]
+            : string.Empty;
+        if (Viewport.SelectedTransform is not { } transform) return;
         vm.PositionX = transform.Position.X.ToString("0.###", CultureInfo.InvariantCulture);
         vm.PositionY = transform.Position.Y.ToString("0.###", CultureInfo.InvariantCulture);
         vm.PositionZ = transform.Position.Z.ToString("0.###", CultureInfo.InvariantCulture);
@@ -70,6 +75,24 @@ public partial class MainWindow : Window
         vm.ScaleX = transform.Scale.X.ToString("0.###", CultureInfo.InvariantCulture);
         vm.ScaleY = transform.Scale.Y.ToString("0.###", CultureInfo.InvariantCulture);
         vm.ScaleZ = transform.Scale.Z.ToString("0.###", CultureInfo.InvariantCulture);
+    }
+
+    private void RenameObject_Click(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is not MainWindowViewModel vm || Viewport.SelectedObjectIndex < 0)
+            return;
+        try
+        {
+            if (Viewport.RenameSelected(vm.SelectedObjectName))
+                vm.ProjectStatus = $"Renamed object to '{vm.SelectedObjectName.Trim()}'.";
+            else
+                vm.ProjectStatus = "Object name is unchanged.";
+            RefreshObjectSelector();
+        }
+        catch (ArgumentException ex)
+        {
+            vm.ProjectStatus = ex.Message;
+        }
     }
 
     private void ApplyTransform_Click(object? sender, RoutedEventArgs e)
