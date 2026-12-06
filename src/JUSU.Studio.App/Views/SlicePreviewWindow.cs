@@ -1,4 +1,3 @@
-using Avalonia.Controls.Primitives;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
@@ -37,7 +36,7 @@ public sealed class SlicePreviewWindow : Window
         };
         _layerSlider.PropertyChanged += (_, args) =>
         {
-            if (args.Property == RangeBase.ValueProperty) UpdateLayer();
+            if (args.Property.Name == "Value") UpdateLayer();
         };
         _preview.SetSlice(result, 0);
 
