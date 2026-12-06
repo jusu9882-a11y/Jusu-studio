@@ -56,6 +56,11 @@ public partial class MainWindow : Window
             Viewport.MoveSelected(direction == "left" ? new Vector3(-0.1f, 0, 0) : new Vector3(0.1f, 0, 0));
     }
 
+    private void GizmoMode_Click(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Button { CommandParameter: string mode }) Viewport.SetGizmoMode(mode);
+    }
+
     private void Rotate_Click(object? sender, RoutedEventArgs e) => Viewport.RotateSelected(new Vector3(0, 15, 0));
     private void ScaleUp_Click(object? sender, RoutedEventArgs e) => Viewport.ScaleSelected(1.1f);
     private void ScaleDown_Click(object? sender, RoutedEventArgs e) => Viewport.ScaleSelected(0.9f);

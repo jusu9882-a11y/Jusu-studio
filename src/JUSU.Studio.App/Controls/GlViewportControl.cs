@@ -42,6 +42,9 @@ public sealed class GlViewportControl : OpenGlControlBase
     private bool _dragging;
     private Point _lastPointer;
     private int _gizmoAxis = -1;
+    private string _gizmoMode = "Move";
+    private SceneTransform _gizmoStartTransform;
+    private float _gizmoStartAngle;
     private Vector2 _gizmoScreenDirection;
     private float _gizmoWorldPerPixel;
     private Point _gizmoStartPointer;
@@ -233,9 +236,31 @@ public sealed class GlViewportControl : OpenGlControlBase
                               + (current.Y - _gizmoStartPointer.Y) * _gizmoScreenDirection.Y)
                         * _gizmoWorldPerPixel;
             var axis = AxisVector(_gizmoAxis);
-            _sceneObjects[_selectedObjectIndex].Transform =
-                _sceneObjects[_selectedObjectIndex].Transform with
-                { Position = _gizmoStartPosition + axis * delta };
+            var item = _sceneObjects[_selectedObjectIndex];
+            if (_gizmoMode == "Scale")
+            {
+                var scale = _gizmoStartTransform.Scale;
+                var component = Math.Clamp(_gizmoAxis switch { 0 => scale.X + delta, 1 => scale.Y + delta, _ => scale.Z + delta }, 0.05f, 20f);
+                item.Transform = _gizmoStartTransform with
+                {
+                    Scale = _gizmoAxis switch { 0 => new Vector3(component, scale.Y, scale.Z), 1 => new Vector3(scale.X, component, scale.Z), _ => new Vector3(scale.X, scale.Y, component) }
+                };
+            }
+            else if (_gizmoMode == "Rotate")
+            {
+                var angle = MathF.Atan2((float)(current.Y - ProjectToScreen(_gizmoStartTransform.Position).Y),
+                                        (float)(current.X - ProjectToScreen(_gizmoStartTransform.Position).X));
+                var degrees = (angle - _gizmoStartAngle) * (180f / MathF.PI);
+                item.Transform = _gizmoStartTransform with
+                {
+                    RotationDegrees = _gizmoStartTransform.RotationDegrees + (_gizmoAxis switch
+                    { 0 => new Vector3(degrees, 0, 0), 1 => new Vector3(0, degrees, 0), _ => new Vector3(0, 0, degrees) })
+                };
+            }
+            else
+            {
+                item.Transform = _gizmoStartTransform with { Position = _gizmoStartPosition + axis * delta };
+            }
             RebuildSceneMesh();
             return;
         }
@@ -253,6 +278,13 @@ public sealed class GlViewportControl : OpenGlControlBase
         _camera.Zoom((float)e.Delta.Y);
         RequestNextFrameRendering();
         e.Handled = true;
+    }
+
+    public void SetGizmoMode(string mode)
+    {
+        if (mode is not ("Move" or "Rotate" or "Scale")) return;
+        _gizmoMode = mode;
+        RequestNextFrameRendering();
     }
 
     public void AddCube() => AddPrimitive(PrimitiveFactory.CreateCube());
@@ -415,8 +447,25 @@ public sealed class GlViewportControl : OpenGlControlBase
     private int TryBeginGizmoDrag(Point pointer)
     {
         if (!HasSelection) return -1;
-        var origin = _sceneObjects[_selectedObjectIndex].Transform.Position;
+        var selectedTransform = _sceneObjects[_selectedObjectIndex].Transform;
+        var origin = selectedTransform.Position;
         var projectedOrigin = ProjectToScreen(origin);
+        if (_gizmoMode == "Rotate")
+        {
+            var dx = pointer.X - projectedOrigin.X;
+            var dy = pointer.Y - projectedOrigin.Y;
+            var radius = Math.Sqrt(dx * dx + dy * dy);
+            if (radius < 43 || radius > 70) return -1;
+            var screenAxis = Math.Abs(dx) > Math.Abs(dy) ? (dy >= 0 ? 2 : 0) : 1;
+            SaveUndoState();
+            _gizmoStartPointer = pointer;
+            _gizmoStartPosition = origin;
+            _gizmoStartTransform = selectedTransform;
+            _gizmoStartTransform = selectedTransform;
+            _gizmoStartAngle = MathF.Atan2((float)dy, (float)dx);
+            _gizmoAxis = screenAxis;
+            return screenAxis;
+        }
         var bestAxis = -1;
         var bestDistance = 13d;
         for (var axis = 0; axis < 3; axis++)
@@ -454,10 +503,20 @@ public sealed class GlViewportControl : OpenGlControlBase
     {
         if (_gl is null || !HasSelection) return;
         var origin = _sceneObjects[_selectedObjectIndex].Transform.Position;
-        var vertices = new List<float>(54);
-        AddGizmoLine(vertices, origin, origin + Vector3.UnitX * 1.6f, 1f, 0.22f, 0.2f);
-        AddGizmoLine(vertices, origin, origin + Vector3.UnitY * 1.6f, 0.25f, 0.9f, 0.35f);
-        AddGizmoLine(vertices, origin, origin + Vector3.UnitZ * 1.6f, 0.2f, 0.55f, 1f);
+        var vertices = new List<float>(720);
+        if (_gizmoMode == "Rotate")
+        {
+            AddGizmoRing(vertices, origin, Vector3.UnitX, 0.95f, 0.25f, 0.22f);
+            AddGizmoRing(vertices, origin, Vector3.UnitY, 0.25f, 0.9f, 0.35f);
+            AddGizmoRing(vertices, origin, Vector3.UnitZ, 0.2f, 0.55f, 1f);
+        }
+        else
+        {
+            var length = _gizmoMode == "Scale" ? 1.6f : 1.6f;
+            AddGizmoLine(vertices, origin, origin + Vector3.UnitX * length, 1f, 0.22f, 0.2f);
+            AddGizmoLine(vertices, origin, origin + Vector3.UnitY * length, 0.25f, 0.9f, 0.35f);
+            AddGizmoLine(vertices, origin, origin + Vector3.UnitZ * length, 0.2f, 0.55f, 1f);
+        }
         _gl.BindBuffer(BufferTargetARB.ArrayBuffer, _gizmoVbo);
         var data = vertices.ToArray();
         unsafe
@@ -472,6 +531,24 @@ public sealed class GlViewportControl : OpenGlControlBase
         _gl.LineWidth(1f);
         _gl.BindVertexArray(_vao);
         _gl.Enable(EnableCap.DepthTest);
+    }
+
+    private static void AddGizmoRing(List<float> output, Vector3 center, Vector3 normal,
+        float red, float green, float blue)
+    {
+        var u = normal == Vector3.UnitX ? Vector3.UnitY : Vector3.UnitX;
+        var v = Vector3.Normalize(Vector3.Cross(normal, u));
+        u = Vector3.Normalize(Vector3.Cross(v, normal));
+        const int segments = 64;
+        const float radius = 0.85f;
+        for (var i = 0; i < segments; i++)
+        {
+            var a = i * (MathF.Tau / segments);
+            var b = (i + 1) * (MathF.Tau / segments);
+            var start = center + radius * (MathF.Cos(a) * u + MathF.Sin(a) * v);
+            var end = center + radius * (MathF.Cos(b) * u + MathF.Sin(b) * v);
+            AddGizmoLine(output, start, end, red, green, blue);
+        }
     }
 
     private static void AddGizmoLine(List<float> output, Vector3 start, Vector3 end,

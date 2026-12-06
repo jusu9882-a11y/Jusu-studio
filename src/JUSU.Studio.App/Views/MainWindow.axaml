@@ -49,7 +49,10 @@
           <ComboBox x:Name="ObjectSelector" Width="145" PlaceholderText="Select object" SelectionChanged="ObjectSelector_SelectionChanged" />
           <Button Content="X −" CommandParameter="left" Click="Transform_Click" />
           <Button Content="X +" CommandParameter="right" Click="Transform_Click" />
-          <Button Content="Rotate" Click="Rotate_Click" />
+          <Button Content="Move Gizmo" CommandParameter="Move" Click="GizmoMode_Click" />
+          <Button Content="Rotate Gizmo" CommandParameter="Rotate" Click="GizmoMode_Click" />
+          <Button Content="Scale Gizmo" CommandParameter="Scale" Click="GizmoMode_Click" />
+          <Button Content="Rotate +15°" Click="Rotate_Click" />
           <Button Content="Scale +" Click="ScaleUp_Click" />
           <Button Content="Scale −" Click="ScaleDown_Click" />
         </StackPanel>
