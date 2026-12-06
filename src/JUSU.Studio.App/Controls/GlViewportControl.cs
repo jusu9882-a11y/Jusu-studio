@@ -341,6 +341,12 @@ public sealed class GlViewportControl : OpenGlControlBase
         RequestNextFrameRendering();
     }
 
+    public void ResetView()
+    {
+        _camera.Reset();
+        RequestNextFrameRendering();
+    }
+
     public void AddCube() => AddPrimitive(PrimitiveFactory.CreateCube());
 
     public void AddSphere() => AddPrimitive(PrimitiveFactory.CreateUvSphere());
