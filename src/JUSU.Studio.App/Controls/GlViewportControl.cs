@@ -457,7 +457,7 @@ public sealed class GlViewportControl : OpenGlControlBase
         if (!HasSelection) return;
         SaveUndoState();
         var source = _sceneObjects[_selectedObjectIndex];
-        var duplicate = new SceneObject($"{source.Name} Copy", source.Mesh)
+        var duplicate = new SceneObject(CreateUniqueCopyName(source.Name), source.Mesh)
         {
             Transform = source.Transform with
             {
@@ -467,6 +467,21 @@ public sealed class GlViewportControl : OpenGlControlBase
         _sceneObjects.Insert(_selectedObjectIndex + 1, duplicate);
         _selectedObjectIndex++;
         RebuildSceneMesh();
+    }
+
+    private string CreateUniqueCopyName(string sourceName)
+    {
+        const int maxNameLength = 80;
+        var copyNumber = 1;
+        while (true)
+        {
+            var suffix = copyNumber == 1 ? " Copy" : $" Copy {copyNumber}";
+            var baseLength = Math.Max(1, maxNameLength - suffix.Length);
+            var candidate = sourceName[..Math.Min(sourceName.Length, baseLength)] + suffix;
+            if (!_sceneObjects.Any(item => string.Equals(item.Name, candidate, StringComparison.OrdinalIgnoreCase)))
+                return candidate;
+            copyNumber++;
+        }
     }
 
     public void Undo()
