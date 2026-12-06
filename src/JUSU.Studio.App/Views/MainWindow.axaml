@@ -37,7 +37,12 @@
           <TextBlock Text="{Binding ActiveWorkspace}" FontSize="26" FontWeight="SemiBold" />
           <TextBlock Text="A clear workspace for your 3D creation process." Foreground="#929DB2" />
         </StackPanel>
-        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">\n          <Button Content="＋ Cube" Click="AddCube_Click" />\n          <Button Content="Sphere" Click="AddSphere_Click" />\n          <Button Content="Cylinder" Click="AddCylinder_Click" />\n          <Button Content="Plane" Click="AddPlane_Click" />\n        </StackPanel>
+        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+          <Button Content="＋ Cube" Click="AddCube_Click" />
+          <Button Content="Sphere" Click="AddSphere_Click" />
+          <Button Content="Cylinder" Click="AddCylinder_Click" />
+          <Button Content="Plane" Click="AddPlane_Click" />
+        </StackPanel>
       </Grid>
       <Border Grid.Row="1" Background="#171923" CornerRadius="12" ClipToBounds="True">
         <Grid RowDefinitions="*,Auto">
