@@ -15,7 +15,7 @@ public partial class MainWindow : Window
         ObjectSelector.SelectedIndex = Viewport.ObjectNames.Count - 1;
     }
 
-    private void AddCube_Click(object? sender, RoutedEventArgs e) { Viewport.AddCube(); RefreshObjectSelector(); }
+    private void Undo_Click(object? sender, RoutedEventArgs e) { Viewport.Undo(); RefreshObjectSelector(); }\n    private void Redo_Click(object? sender, RoutedEventArgs e) { Viewport.Redo(); RefreshObjectSelector(); }\n\n    private void AddCube_Click(object? sender, RoutedEventArgs e) { Viewport.AddCube(); RefreshObjectSelector(); }
     private void AddSphere_Click(object? sender, RoutedEventArgs e) { Viewport.AddSphere(); RefreshObjectSelector(); }
     private void AddCylinder_Click(object? sender, RoutedEventArgs e) { Viewport.AddCylinder(); RefreshObjectSelector(); }
     private void AddPlane_Click(object? sender, RoutedEventArgs e) { Viewport.AddPlane(); RefreshObjectSelector(); }

@@ -24,7 +24,7 @@ public sealed class GlViewportControl : OpenGlControlBase
     private uint _meshVao;
     private int _meshVertexCount;
     private float[]? _pendingMesh;
-    private readonly List<SceneObject> _sceneObjects = [];
+    private readonly List<SceneObject> _sceneObjects = [];\n    private readonly Stack<EditorState> _undo = new();\n    private readonly Stack<EditorState> _redo = new();
     private int _selectedObjectIndex = -1;
     private Point _pointerDown;
     private bool _pointerMoved;
@@ -37,7 +37,7 @@ public sealed class GlViewportControl : OpenGlControlBase
     private Point _lastPointer;
     private readonly OrbitCamera _camera = new();
 
-    private static readonly float[] GridVertices = BuildGridVertices();
+    private sealed record ObjectState(string Name, MeshData Mesh, SceneTransform Transform);\n    private sealed record EditorState(ObjectState[] Objects, int SelectedIndex);\n\n    private static readonly float[] GridVertices = BuildGridVertices();
 
     private const string VertexShader = """
         #version 330 core
@@ -262,6 +262,39 @@ public sealed class GlViewportControl : OpenGlControlBase
         var item = _sceneObjects[_selectedObjectIndex];
         var next = Vector3.Clamp(item.Transform.Scale * factor, new Vector3(0.05f), new Vector3(20f));
         item.Transform = item.Transform with { Scale = next };
+        RebuildSceneMesh();
+    }
+
+    public void Undo()
+    {
+        if (_undo.Count == 0) return;
+        _redo.Push(CaptureState());
+        RestoreState(_undo.Pop());
+    }
+
+    public void Redo()
+    {
+        if (_redo.Count == 0) return;
+        _undo.Push(CaptureState());
+        RestoreState(_redo.Pop());
+    }
+
+    private void SaveUndoState()
+    {
+        _undo.Push(CaptureState());
+        _redo.Clear();
+    }
+
+    private EditorState CaptureState() =>
+        new(_sceneObjects.Select(item => new ObjectState(item.Name, item.Mesh, item.Transform)).ToArray(),
+            _selectedObjectIndex);
+
+    private void RestoreState(EditorState state)
+    {
+        _sceneObjects.Clear();
+        foreach (var item in state.Objects)
+            _sceneObjects.Add(new SceneObject(item.Name, item.Mesh) { Transform = item.Transform });
+        _selectedObjectIndex = state.SelectedIndex;
         RebuildSceneMesh();
     }
 
