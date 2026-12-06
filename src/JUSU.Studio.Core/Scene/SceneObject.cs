@@ -14,7 +14,7 @@ public sealed class SceneObject
     }
 
     public Guid Id { get; } = Guid.NewGuid();
-    public string Name { get; }
+    public string Name { get; set; }
     public MeshData Mesh { get; }
     public SceneTransform Transform { get; set; } = new();
 }
