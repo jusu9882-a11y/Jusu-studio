@@ -298,6 +298,9 @@ public sealed class GlViewportControl : OpenGlControlBase
     public Task ExportStlAsync(Stream destination, CancellationToken cancellationToken = default) =>
         MeshFileService.ExportStlAsync(destination, _sceneObjects, cancellationToken);
 
+    public Task ExportGlbAsync(Stream destination, CancellationToken cancellationToken = default) =>
+        MeshFileService.ExportGlbAsync(destination, _sceneObjects, cancellationToken);
+
     public Task SaveProjectAsync(Stream destination, CancellationToken cancellationToken = default) =>
         SceneProjectSerializer.SaveAsync(destination, _sceneObjects, cancellationToken);
 

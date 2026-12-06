@@ -11,9 +11,9 @@ namespace JUSU.Studio.App.Views;
 public partial class MainWindow : Window
 {
     private bool _refreshingSceneUi;
-    private static readonly FilePickerFileType MeshImportFileType = new("3D Mesh (OBJ/STL)")
+    private static readonly FilePickerFileType MeshImportFileType = new("3D Mesh (OBJ/STL/GLB)")
     {
-        Patterns = ["*.obj", "*.stl"]
+        Patterns = ["*.obj", "*.stl", "*.glb"]
     };
     private static readonly FilePickerFileType ObjExportFileType = new("Wavefront OBJ")
     {
@@ -22,6 +22,10 @@ public partial class MainWindow : Window
     private static readonly FilePickerFileType StlExportFileType = new("STL Mesh")
     {
         Patterns = ["*.stl"]
+    };
+    private static readonly FilePickerFileType GlbExportFileType = new("glTF Binary")
+    {
+        Patterns = ["*.glb"]
     };
     private static readonly FilePickerFileType JusuProjectFileType = new("JUSU Studio Project")
     {
@@ -76,6 +80,28 @@ public partial class MainWindow : Window
 
     private async void ExportObj_Click(object? sender, RoutedEventArgs e) => await ExportMeshAsync(ObjExportFileType, true);
     private async void ExportStl_Click(object? sender, RoutedEventArgs e) => await ExportMeshAsync(StlExportFileType, false);
+    private async void ExportGlb_Click(object? sender, RoutedEventArgs e) => await ExportGlbAsync();
+
+    private async Task ExportGlbAsync()
+    {
+        try
+        {
+            var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+            {
+                Title = "Export glTF Binary",
+                SuggestedFileName = "Scene.glb",
+                FileTypeChoices = [GlbExportFileType]
+            });
+            if (file is null) return;
+            await using var stream = await file.OpenWriteAsync();
+            await Viewport.ExportGlbAsync(stream);
+            if (DataContext is MainWindowViewModel vm) vm.ProjectStatus = $"Exported: {file.Name}";
+        }
+        catch (Exception ex)
+        {
+            if (DataContext is MainWindowViewModel vm) vm.ProjectStatus = $"Export failed: {ex.Message}";
+        }
+    }
 
     private async Task ExportMeshAsync(FilePickerFileType fileType, bool obj)
     {

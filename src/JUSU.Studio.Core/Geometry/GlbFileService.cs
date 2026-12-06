@@ -69,8 +69,12 @@ public static class GlbFileService
         }
 
         var views = root.GetProperty("bufferViews").EnumerateArray().Select(view =>
-            new BufferView(GetInt(view, "byteOffset", 0), GetInt(view, "byteLength", -1),
-                GetInt(view, "byteStride", 0))).ToArray();
+        {
+            if (GetInt(view, "buffer", 0) != 0)
+                throw new InvalidDataException("Only the embedded GLB binary buffer is supported.");
+            return new BufferView(GetInt(view, "byteOffset", 0), GetInt(view, "byteLength", -1),
+                GetInt(view, "byteStride", 0));
+        }).ToArray();
         var accessors = root.GetProperty("accessors").EnumerateArray().Select(accessor =>
         {
             if (accessor.TryGetProperty("sparse", out _))
@@ -241,14 +245,15 @@ public static class GlbFileService
             }
             json.WriteEndArray();
             json.WriteStartArray("accessors");
-            foreach (var record in records)
+            for (var i = 0; i < records.Count; i++)
             {
-                json.WriteStartObject(); json.WriteNumber("bufferView", records.IndexOf(record) * 2);
+                var record = records[i];
+                json.WriteStartObject(); json.WriteNumber("bufferView", i * 2);
                 json.WriteNumber("componentType", 5126); json.WriteNumber("count", record.VertexCount); json.WriteString("type", "VEC3");
                 json.WriteStartArray("min"); json.WriteNumberValue(record.Min.X); json.WriteNumberValue(record.Min.Y); json.WriteNumberValue(record.Min.Z); json.WriteEndArray();
                 json.WriteStartArray("max"); json.WriteNumberValue(record.Max.X); json.WriteNumberValue(record.Max.Y); json.WriteNumberValue(record.Max.Z); json.WriteEndArray();
                 json.WriteEndObject();
-                json.WriteStartObject(); json.WriteNumber("bufferView", records.IndexOf(record) * 2 + 1);
+                json.WriteStartObject(); json.WriteNumber("bufferView", i * 2 + 1);
                 json.WriteNumber("componentType", 5125); json.WriteNumber("count", record.IndexCount); json.WriteString("type", "SCALAR");
                 json.WriteNumber("min", 0); json.WriteNumber("max", record.VertexCount - 1); json.WriteEndObject();
             }
