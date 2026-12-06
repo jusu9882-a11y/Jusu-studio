@@ -280,6 +280,24 @@ public sealed class GlViewportControl : OpenGlControlBase
         e.Handled = true;
     }
 
+    public void ImportMeshes(IEnumerable<SceneObject> imported)
+    {
+        var items = imported?.ToArray() ?? throw new ArgumentNullException(nameof(imported));
+        if (items.Length == 0) return;
+        if (_sceneObjects.Count + items.Length > 1000)
+            throw new InvalidDataException("A scene can contain at most 1,000 objects.");
+        SaveUndoState();
+        _sceneObjects.AddRange(items);
+        _selectedObjectIndex = _sceneObjects.Count - 1;
+        RebuildSceneMesh();
+    }
+
+    public Task ExportObjAsync(Stream destination, CancellationToken cancellationToken = default) =>
+        MeshFileService.ExportObjAsync(destination, _sceneObjects, cancellationToken);
+
+    public Task ExportStlAsync(Stream destination, CancellationToken cancellationToken = default) =>
+        MeshFileService.ExportStlAsync(destination, _sceneObjects, cancellationToken);
+
     public Task SaveProjectAsync(Stream destination, CancellationToken cancellationToken = default) =>
         SceneProjectSerializer.SaveAsync(destination, _sceneObjects, cancellationToken);
 

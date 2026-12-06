@@ -9,6 +9,18 @@ namespace JUSU.Studio.App.Views;
 public partial class MainWindow : Window
 {
     private bool _refreshingSceneUi;
+    private static readonly FilePickerFileType MeshImportFileType = new("3D Mesh (OBJ/STL)")
+    {
+        Patterns = ["*.obj", "*.stl"]
+    };
+    private static readonly FilePickerFileType ObjExportFileType = new("Wavefront OBJ")
+    {
+        Patterns = ["*.obj"]
+    };
+    private static readonly FilePickerFileType StlExportFileType = new("STL Mesh")
+    {
+        Patterns = ["*.stl"]
+    };
     private static readonly FilePickerFileType JusuProjectFileType = new("JUSU Studio Project")
     {
         Patterns = ["*.jusu"]
@@ -31,6 +43,56 @@ public partial class MainWindow : Window
         HierarchyList.SelectedIndex = Viewport.SelectedObjectIndex;
         HierarchyCount.Text = $"{names.Count} OBJECT{(names.Count == 1 ? "" : "S")}";
         _refreshingSceneUi = false;
+    }
+
+    private async void ImportMesh_Click(object? sender, RoutedEventArgs e)
+    {
+        try
+        {
+            var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+            {
+                Title = "Import 3D Mesh",
+                AllowMultiple = true,
+                FileTypeFilter = [MeshImportFileType]
+            });
+            foreach (var file in files)
+            {
+                await using var stream = await file.OpenReadAsync();
+                var imported = await MeshFileService.ImportAsync(stream, file.Name);
+                Viewport.ImportMeshes(imported);
+            }
+            RefreshObjectSelector();
+            if (DataContext is MainWindowViewModel vm) vm.ProjectStatus = files.Count == 0 ? vm.ProjectStatus : $"Imported {files.Count} mesh file(s)";
+        }
+        catch (Exception ex)
+        {
+            if (DataContext is MainWindowViewModel vm) vm.ProjectStatus = $"Import failed: {ex.Message}";
+        }
+    }
+
+    private async void ExportObj_Click(object? sender, RoutedEventArgs e) => await ExportMeshAsync(ObjExportFileType, true);
+    private async void ExportStl_Click(object? sender, RoutedEventArgs e) => await ExportMeshAsync(StlExportFileType, false);
+
+    private async Task ExportMeshAsync(FilePickerFileType fileType, bool obj)
+    {
+        try
+        {
+            var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+            {
+                Title = obj ? "Export Wavefront OBJ" : "Export STL",
+                SuggestedFileName = obj ? "Scene.obj" : "Scene.stl",
+                FileTypeChoices = [fileType]
+            });
+            if (file is null) return;
+            await using var stream = await file.OpenWriteAsync();
+            if (obj) await Viewport.ExportObjAsync(stream);
+            else await Viewport.ExportStlAsync(stream);
+            if (DataContext is MainWindowViewModel vm) vm.ProjectStatus = $"Exported: {file.Name}";
+        }
+        catch (Exception ex)
+        {
+            if (DataContext is MainWindowViewModel vm) vm.ProjectStatus = $"Export failed: {ex.Message}";
+        }
     }
 
     private async void SaveProject_Click(object? sender, RoutedEventArgs e)
