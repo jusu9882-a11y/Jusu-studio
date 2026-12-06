@@ -90,11 +90,11 @@ public partial class MainWindow : Window
 
     private async Task SliceGCodeAsync()
     {
-        if (DataContext is not MainWindowViewModel vm ||
-            !vm.TryCreatePrintProfile(out var profile, out var validationError))
+        if (DataContext is not MainWindowViewModel vm)
+            return;
+        if (!vm.TryCreatePrintProfile(out var profile, out var validationError))
         {
-            if (DataContext is MainWindowViewModel invalidVm)
-                invalidVm.ProjectStatus = $"Invalid print profile: {validationError}";
+            vm.ProjectStatus = $"Invalid print profile: {validationError}";
             return;
         }
 
