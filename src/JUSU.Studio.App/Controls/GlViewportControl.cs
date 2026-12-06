@@ -204,10 +204,10 @@ public sealed class GlViewportControl : OpenGlControlBase
         var mesh = PrimitiveFactory.CreateCube();
         _meshes.Add(mesh);
         var data = new List<float>(mesh.Vertices.Count * 6);
-        var offsetX = (_meshes.Count - 1) * 1.25f;
+        var offsetX = (_meshes.Count - 1) * 1.35f;\n        var offsetY = mesh.Name == "Plane" ? 0.015f : 0.5f;
         foreach (var p in mesh.Vertices)
         {
-            data.Add(p.X + offsetX); data.Add(p.Y); data.Add(p.Z);
+            data.Add(p.X + offsetX); data.Add(p.Y + offsetY); data.Add(p.Z);
             data.Add(0.28f); data.Add(0.68f); data.Add(0.88f);
         }
         _meshVertices.AddRange(data);
