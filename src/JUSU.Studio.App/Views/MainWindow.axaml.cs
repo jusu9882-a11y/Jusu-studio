@@ -326,6 +326,8 @@ public partial class MainWindow : Window
             Viewport.MoveSelected(direction == "left" ? new Vector3(-0.1f, 0, 0) : new Vector3(0.1f, 0, 0));
     }
 
+    private void ResetView_Click(object? sender, RoutedEventArgs e) => Viewport.ResetView();
+
     private void GizmoMode_Click(object? sender, RoutedEventArgs e)
     {
         if (sender is Button { CommandParameter: string mode }) Viewport.SetGizmoMode(mode);
