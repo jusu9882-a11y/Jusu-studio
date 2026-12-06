@@ -48,6 +48,8 @@ public sealed record SliceResult(
     double EstimatedTimeSeconds,
     float BedOffsetX,
     float BedOffsetY,
+    float BedWidth,
+    float BedDepth,
     float ModelWidth,
     float ModelDepth,
     float ModelHeight,
@@ -159,7 +161,7 @@ public static class SlicerEngine
 
         if (layers.Count == 0) throw new InvalidDataException("No closed contours were found. Check that the model is a closed, watertight mesh.");
         return new SliceResult(layers, filamentLength, estimatedSeconds,
-            offsetX, offsetY, width, depth, height, triangleCount);
+            offsetX, offsetY, profile.BedWidth, profile.BedDepth, width, depth, height, triangleCount);
     }
 
     private static List<Segment> IntersectLayer(IReadOnlyList<Vector3> triangles, float height)

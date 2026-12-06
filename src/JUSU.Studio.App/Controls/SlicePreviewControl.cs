@@ -31,8 +31,8 @@ public sealed class SlicePreviewControl : Control
         context.FillRectangle(new SolidColorBrush(Color.Parse("#171923")), bounds);
         if (_result is null || _result.Layers.Count == 0 || bounds.Width <= 1 || bounds.Height <= 1) return;
 
-        var bedWidth = Math.Max(1f, _result.ModelWidth + Math.Abs(_result.BedOffsetX) * 2);
-        var bedDepth = Math.Max(1f, _result.ModelDepth + Math.Abs(_result.BedOffsetY) * 2);
+        var bedWidth = Math.Max(1f, _result.BedWidth);
+        var bedDepth = Math.Max(1f, _result.BedDepth);
         var padding = 28d;
         var scale = Math.Min((bounds.Width - padding * 2) / bedWidth, (bounds.Height - padding * 2) / bedDepth);
         if (!double.IsFinite(scale) || scale <= 0) return;
