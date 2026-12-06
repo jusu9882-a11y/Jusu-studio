@@ -3,6 +3,7 @@ using Avalonia.Interactivity;
 using JUSU.Studio.App.ViewModels;
 using JUSU.Studio.Core.Geometry;
 using JUSU.Studio.Core.Scene;
+using JUSU.Studio.Slicer.Slicing;
 using Avalonia.Platform.Storage;
 using System.Numerics;
 
@@ -89,6 +90,14 @@ public partial class MainWindow : Window
 
     private async Task SliceGCodeAsync()
     {
+        if (DataContext is not MainWindowViewModel vm ||
+            !vm.TryCreatePrintProfile(out var profile, out var validationError))
+        {
+            if (DataContext is MainWindowViewModel invalidVm)
+                invalidVm.ProjectStatus = $"Invalid print profile: {validationError}";
+            return;
+        }
+
         try
         {
             var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
@@ -99,13 +108,12 @@ public partial class MainWindow : Window
             });
             if (file is null) return;
             await using var stream = await file.OpenWriteAsync();
-            var result = await Viewport.SliceToGCodeAsync(stream);
-            if (DataContext is MainWindowViewModel vm)
-                vm.ProjectStatus = $"G-code exported · {result.Layers.Count} layers · {result.FilamentLengthMm / 1000f:F2} m filament · {result.EstimatedTimeSeconds / 60d:F0} min estimate";
+            var result = await Viewport.SliceToGCodeAsync(stream, profile);
+            vm.ProjectStatus = $"G-code exported · {result.Layers.Count} layers · {result.FilamentLengthMm / 1000f:F2} m filament · {result.EstimatedTimeSeconds / 60d:F0} min estimate";
         }
         catch (Exception ex)
         {
-            if (DataContext is MainWindowViewModel vm) vm.ProjectStatus = $"Slicing failed: {ex.Message}";
+            vm.ProjectStatus = $"Slicing failed: {ex.Message}";
         }
     }
 

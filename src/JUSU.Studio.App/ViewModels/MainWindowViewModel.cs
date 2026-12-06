@@ -1,4 +1,6 @@
+using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
+using JUSU.Studio.Slicer.Slicing;
 
 namespace JUSU.Studio.App.ViewModels;
 
@@ -10,5 +12,98 @@ public partial class MainWindowViewModel : ObservableObject
     [ObservableProperty]
     private string projectStatus = "No project open";
 
+    [ObservableProperty]
+    private string layerHeight = "0.20";
+
+    [ObservableProperty]
+    private string nozzleDiameter = "0.40";
+
+    [ObservableProperty]
+    private string filamentDiameter = "1.75";
+
+    [ObservableProperty]
+    private string infillDensity = "15";
+
+    [ObservableProperty]
+    private string printSpeed = "45";
+
+    [ObservableProperty]
+    private string travelSpeed = "150";
+
+    [ObservableProperty]
+    private string bedWidth = "220";
+
+    [ObservableProperty]
+    private string bedDepth = "220";
+
+    [ObservableProperty]
+    private string nozzleTemperature = "200";
+
+    [ObservableProperty]
+    private string bedTemperature = "60";
+
     public string[] Workspaces { get; } = ["Build", "Scene", "Print"];
+
+    public bool TryCreatePrintProfile(out PrintProfile profile, out string error)
+    {
+        profile = new PrintProfile();
+        error = string.Empty;
+
+        if (!TryFloat(LayerHeight, "Layer height", out var layer, out error) ||
+            !TryFloat(NozzleDiameter, "Nozzle diameter", out var nozzle, out error) ||
+            !TryFloat(FilamentDiameter, "Filament diameter", out var filament, out error) ||
+            !TryFloat(InfillDensity, "Infill density", out var infillPercent, out error) ||
+            !TryFloat(PrintSpeed, "Print speed", out var speed, out error) ||
+            !TryFloat(TravelSpeed, "Travel speed", out var travel, out error) ||
+            !TryFloat(BedWidth, "Bed width", out var width, out error) ||
+            !TryFloat(BedDepth, "Bed depth", out var depth, out error) ||
+            !TryInt(NozzleTemperature, "Nozzle temperature", out var nozzleTemp, out error) ||
+            !TryInt(BedTemperature, "Bed temperature", out var bedTemp, out error))
+            return false;
+
+        profile = new PrintProfile
+        {
+            LayerHeight = layer,
+            NozzleDiameter = nozzle,
+            FilamentDiameter = filament,
+            InfillDensity = infillPercent / 100f,
+            PrintSpeed = speed,
+            TravelSpeed = travel,
+            BedWidth = width,
+            BedDepth = depth,
+            NozzleTemperature = nozzleTemp,
+            BedTemperature = bedTemp
+        };
+
+        try
+        {
+            profile.Validate();
+            if (infillPercent is < 0 or > 100)
+                throw new ArgumentOutOfRangeException(nameof(InfillDensity), "Infill density must be between 0 and 100 percent.");
+            return true;
+        }
+        catch (ArgumentOutOfRangeException ex)
+        {
+            error = ex.Message;
+            return false;
+        }
+    }
+
+    private static bool TryFloat(string value, string label, out float result, out string error)
+    {
+        error = string.Empty;
+        if (float.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out result) && float.IsFinite(result))
+            return true;
+        error = $"{label} must be a valid number (use a dot for decimals).";
+        return false;
+    }
+
+    private static bool TryInt(string value, string label, out int result, out string error)
+    {
+        error = string.Empty;
+        if (int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out result))
+            return true;
+        error = $"{label} must be a whole number.";
+        return false;
+    }
 }
