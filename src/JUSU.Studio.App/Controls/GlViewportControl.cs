@@ -369,6 +369,27 @@ public sealed class GlViewportControl : OpenGlControlBase
         RebuildSceneMesh();
     }
 
+    public bool RenameSelected(string name)
+    {
+        if (!HasSelection) return false;
+        var normalized = name?.Trim();
+        if (string.IsNullOrWhiteSpace(normalized))
+            throw new ArgumentException("Object name cannot be empty.", nameof(name));
+        if (normalized.Length > 80)
+            throw new ArgumentException("Object names must be 80 characters or fewer.", nameof(name));
+        if (_sceneObjects.Where((_, index) => index != _selectedObjectIndex)
+            .Any(item => string.Equals(item.Name, normalized, StringComparison.OrdinalIgnoreCase)))
+            throw new ArgumentException("Another object already uses that name.", nameof(name));
+
+        if (string.Equals(_sceneObjects[_selectedObjectIndex].Name, normalized, StringComparison.Ordinal))
+            return false;
+
+        SaveUndoState();
+        _sceneObjects[_selectedObjectIndex].Name = normalized;
+        RebuildSceneMesh();
+        return true;
+    }
+
     public void SetSelectedTransform(SceneTransform transform)
     {
         ArgumentNullException.ThrowIfNull(transform);
