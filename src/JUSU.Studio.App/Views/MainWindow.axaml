@@ -38,6 +38,8 @@
           <TextBlock Text="A clear workspace for your 3D creation process." Foreground="#929DB2" />
         </StackPanel>
         <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+          <Button Content="New Save" Click="SaveProject_Click" />
+          <Button Content="Open" Click="OpenProject_Click" />
           <Button Content="Undo" Click="Undo_Click" />
           <Button Content="Redo" Click="Redo_Click" />
           <Button Content="Duplicate" Click="Duplicate_Click" />

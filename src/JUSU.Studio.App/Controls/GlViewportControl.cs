@@ -280,6 +280,19 @@ public sealed class GlViewportControl : OpenGlControlBase
         e.Handled = true;
     }
 
+    public Task SaveProjectAsync(Stream destination, CancellationToken cancellationToken = default) =>
+        SceneProjectSerializer.SaveAsync(destination, _sceneObjects, cancellationToken);
+
+    public async Task LoadProjectAsync(Stream source, CancellationToken cancellationToken = default)
+    {
+        var loaded = await SceneProjectSerializer.LoadAsync(source, cancellationToken);
+        SaveUndoState();
+        _sceneObjects.Clear();
+        _sceneObjects.AddRange(loaded);
+        _selectedObjectIndex = _sceneObjects.Count == 0 ? -1 : 0;
+        RebuildSceneMesh();
+    }
+
     public void SetGizmoMode(string mode)
     {
         if (mode is not ("Move" or "Rotate" or "Scale")) return;

@@ -1,6 +1,7 @@
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using JUSU.Studio.App.ViewModels;
+using Avalonia.Platform.Storage;
 using System.Numerics;
 
 namespace JUSU.Studio.App.Views;
@@ -8,6 +9,10 @@ namespace JUSU.Studio.App.Views;
 public partial class MainWindow : Window
 {
     private bool _refreshingSceneUi;
+    private static readonly FilePickerFileType JusuProjectFileType = new("JUSU Studio Project")
+    {
+        Patterns = ["*.jusu"]
+    };
 
     public MainWindow()
     {
@@ -26,6 +31,49 @@ public partial class MainWindow : Window
         HierarchyList.SelectedIndex = Viewport.SelectedObjectIndex;
         HierarchyCount.Text = $"{names.Count} OBJECT{(names.Count == 1 ? "" : "S")}";
         _refreshingSceneUi = false;
+    }
+
+    private async void SaveProject_Click(object? sender, RoutedEventArgs e)
+    {
+        try
+        {
+            var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+            {
+                Title = "Save JUSU Studio Project",
+                SuggestedFileName = "Untitled.jusu",
+                FileTypeChoices = [JusuProjectFileType]
+            });
+            if (file is null) return;
+            await using var stream = await file.OpenWriteAsync();
+            await Viewport.SaveProjectAsync(stream);
+            if (DataContext is MainWindowViewModel vm) vm.ProjectStatus = $"Saved: {file.Name}";
+        }
+        catch (Exception ex)
+        {
+            if (DataContext is MainWindowViewModel vm) vm.ProjectStatus = $"Save failed: {ex.Message}";
+        }
+    }
+
+    private async void OpenProject_Click(object? sender, RoutedEventArgs e)
+    {
+        try
+        {
+            var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+            {
+                Title = "Open JUSU Studio Project",
+                AllowMultiple = false,
+                FileTypeFilter = [JusuProjectFileType]
+            });
+            if (files.Count == 0) return;
+            await using var stream = await files[0].OpenReadAsync();
+            await Viewport.LoadProjectAsync(stream);
+            RefreshObjectSelector();
+            if (DataContext is MainWindowViewModel vm) vm.ProjectStatus = $"Opened: {files[0].Name}";
+        }
+        catch (Exception ex)
+        {
+            if (DataContext is MainWindowViewModel vm) vm.ProjectStatus = $"Open failed: {ex.Message}";
+        }
     }
 
     private void Undo_Click(object? sender, RoutedEventArgs e) { Viewport.Undo(); RefreshObjectSelector(); }
