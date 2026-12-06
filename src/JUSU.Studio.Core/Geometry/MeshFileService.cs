@@ -52,6 +52,9 @@ public static class MeshFileService
         await writer.FlushAsync(cancellationToken);
     }
 
+    public static Task ExportGlbAsync(Stream destination, IReadOnlyList<SceneObject> objects, CancellationToken cancellationToken = default) =>
+        GlbFileService.ExportAsync(destination, objects, cancellationToken);
+
     public static async Task ExportStlAsync(Stream destination,
         IReadOnlyList<Scene.SceneObject> objects, CancellationToken cancellationToken = default)
     {
