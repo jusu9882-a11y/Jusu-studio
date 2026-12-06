@@ -94,8 +94,8 @@
                 <Button Grid.Column="1" Content="Rotate" CommandParameter="Rotate" Click="Tool_Click" />
                 <Button Grid.Column="2" Content="Scale" CommandParameter="Scale" Click="Tool_Click" />
               </Grid>
-              <TextBlock Text="{Binding ActiveTool, StringFormat='Active: {0}'}" FontSize="11" Foreground="#73B7FF" />
-              <Button Content="Apply step" Click="ApplyTool_Click" IsEnabled="{Binding SelectedObject}" />
+              <TextBlock Text="{Binding ActiveTool}" FontSize="11" Foreground="#73B7FF" />
+              <Button Content="Apply step" Click="ApplyTool_Click" IsEnabled="{Binding HasSelection}" />
             </StackPanel>
             <Separator />
             <TextBlock Text="OBJECT TRANSFORM" FontSize="10" Foreground="#929DB2" />
