@@ -5,6 +5,7 @@ using Avalonia.OpenGL.Controls;
 using Silk.NET.OpenGL;
 using JUSU.Studio.Core.Geometry;
 using JUSU.Studio.Core.Scene;
+using JUSU.Studio.Slicer.Slicing;
 using System.Numerics;
 using JUSU.Studio.Rendering.Camera;
 
@@ -300,6 +301,14 @@ public sealed class GlViewportControl : OpenGlControlBase
 
     public Task ExportGlbAsync(Stream destination, CancellationToken cancellationToken = default) =>
         MeshFileService.ExportGlbAsync(destination, _sceneObjects, cancellationToken);
+
+    public async Task<SliceResult> SliceToGCodeAsync(Stream destination, CancellationToken cancellationToken = default)
+    {
+        var profile = new PrintProfile();
+        var result = SlicerEngine.Slice(_sceneObjects, profile, cancellationToken);
+        await GCodeExporter.WriteAsync(destination, result, profile, cancellationToken);
+        return result;
+    }
 
     public Task SaveProjectAsync(Stream destination, CancellationToken cancellationToken = default) =>
         SceneProjectSerializer.SaveAsync(destination, _sceneObjects, cancellationToken);

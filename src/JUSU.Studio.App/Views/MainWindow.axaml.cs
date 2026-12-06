@@ -27,6 +27,10 @@ public partial class MainWindow : Window
     {
         Patterns = ["*.glb"]
     };
+    private static readonly FilePickerFileType GCodeFileType = new("G-code")
+    {
+        Patterns = ["*.gcode", "*.gco"]
+    };
     private static readonly FilePickerFileType JusuProjectFileType = new("JUSU Studio Project")
     {
         Patterns = ["*.jusu"]
@@ -81,6 +85,29 @@ public partial class MainWindow : Window
     private async void ExportObj_Click(object? sender, RoutedEventArgs e) => await ExportMeshAsync(ObjExportFileType, true);
     private async void ExportStl_Click(object? sender, RoutedEventArgs e) => await ExportMeshAsync(StlExportFileType, false);
     private async void ExportGlb_Click(object? sender, RoutedEventArgs e) => await ExportGlbAsync();
+    private async void SliceGCode_Click(object? sender, RoutedEventArgs e) => await SliceGCodeAsync();
+
+    private async Task SliceGCodeAsync()
+    {
+        try
+        {
+            var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+            {
+                Title = "Slice Scene and Export G-code",
+                SuggestedFileName = "JUSU-Print.gcode",
+                FileTypeChoices = [GCodeFileType]
+            });
+            if (file is null) return;
+            await using var stream = await file.OpenWriteAsync();
+            var result = await Viewport.SliceToGCodeAsync(stream);
+            if (DataContext is MainWindowViewModel vm)
+                vm.ProjectStatus = $"G-code exported · {result.Layers.Count} layers · {result.FilamentLengthMm / 1000f:F2} m filament · {result.EstimatedTimeSeconds / 60d:F0} min estimate";
+        }
+        catch (Exception ex)
+        {
+            if (DataContext is MainWindowViewModel vm) vm.ProjectStatus = $"Slicing failed: {ex.Message}";
+        }
+    }
 
     private async Task ExportGlbAsync()
     {

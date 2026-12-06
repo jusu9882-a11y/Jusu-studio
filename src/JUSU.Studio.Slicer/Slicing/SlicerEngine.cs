@@ -155,7 +155,7 @@ public static class SlicerEngine
         }
 
         if (layers.Count == 0) throw new InvalidDataException("No closed contours were found. Check that the model is a closed, watertight mesh.");
-        return new SliceResult(layers, filamentLength, estimatedSeconds * 60d,
+        return new SliceResult(layers, filamentLength, estimatedSeconds,
             offsetX, offsetY, width, depth, height, triangleCount);
     }
 
