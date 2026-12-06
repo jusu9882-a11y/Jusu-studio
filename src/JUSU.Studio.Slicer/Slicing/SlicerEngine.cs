@@ -112,6 +112,8 @@ public static class SlicerEngine
         var layerCount = (int)Math.Ceiling(height / profile.LayerHeight);
         if (layerCount is < 1 or > MaximumLayers)
             throw new InvalidDataException($"The model would require {layerCount} layers; the limit is {MaximumLayers}.");
+        if ((long)triangleCount * layerCount > 50_000_000L)
+            throw new InvalidDataException("The model is too dense for the selected layer height. Reduce mesh complexity or increase layer height.");
 
         var layers = new List<SliceLayer>(layerCount);
         var filamentLength = 0f;
@@ -162,13 +164,13 @@ public static class SlicerEngine
     private static List<Segment> IntersectLayer(IReadOnlyList<Vector3> triangles, float height)
     {
         var result = new List<Segment>();
+        Span<Vector2> points = stackalloc Vector2[3];
         for (var i = 0; i < triangles.Count; i += 3)
         {
+            var count = 0;
             var a = triangles[i];
             var b = triangles[i + 1];
             var c = triangles[i + 2];
-            Span<Vector2> points = stackalloc Vector2[3];
-            var count = 0;
             AddIntersection(a, b, height, points, ref count);
             AddIntersection(b, c, height, points, ref count);
             AddIntersection(c, a, height, points, ref count);
