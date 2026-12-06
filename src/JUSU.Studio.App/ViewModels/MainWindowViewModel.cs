@@ -42,6 +42,16 @@ public partial class MainWindowViewModel : ObservableObject
     [ObservableProperty]
     private string bedTemperature = "60";
 
+    [ObservableProperty] private string positionX = "0";
+    [ObservableProperty] private string positionY = "0";
+    [ObservableProperty] private string positionZ = "0";
+    [ObservableProperty] private string rotationX = "0";
+    [ObservableProperty] private string rotationY = "0";
+    [ObservableProperty] private string rotationZ = "0";
+    [ObservableProperty] private string scaleX = "1";
+    [ObservableProperty] private string scaleY = "1";
+    [ObservableProperty] private string scaleZ = "1";
+
     public string[] Workspaces { get; } = ["Build", "Scene", "Print"];
 
     public bool TryCreatePrintProfile(out PrintProfile profile, out string error)
