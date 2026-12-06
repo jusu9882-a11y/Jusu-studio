@@ -31,6 +31,7 @@ public sealed class GlViewportControl : OpenGlControlBase
     private Point _pointerDown;
     private bool _pointerMoved;
     public IReadOnlyList<string> ObjectNames => _sceneObjects.Select(item => item.Name).ToArray();
+    public int SelectedObjectIndex => _selectedObjectIndex;
     private int _yawLocation;
     private int _pitchLocation;
     private int _distanceLocation;
@@ -225,6 +226,7 @@ public sealed class GlViewportControl : OpenGlControlBase
 
     private void AddPrimitive(MeshData mesh)
     {
+        SaveUndoState();
         var objectNumber = _sceneObjects.Count + 1;
         var item = new SceneObject($"{mesh.Name} {objectNumber}", mesh)
         {
@@ -248,6 +250,7 @@ public sealed class GlViewportControl : OpenGlControlBase
     public void MoveSelected(Vector3 delta)
     {
         if (!HasSelection) return;
+        SaveUndoState();
         var item = _sceneObjects[_selectedObjectIndex];
         item.Transform = item.Transform with { Position = item.Transform.Position + delta };
         RebuildSceneMesh();
@@ -256,6 +259,7 @@ public sealed class GlViewportControl : OpenGlControlBase
     public void RotateSelected(Vector3 deltaDegrees)
     {
         if (!HasSelection) return;
+        SaveUndoState();
         var item = _sceneObjects[_selectedObjectIndex];
         item.Transform = item.Transform with { RotationDegrees = item.Transform.RotationDegrees + deltaDegrees };
         RebuildSceneMesh();
@@ -264,9 +268,36 @@ public sealed class GlViewportControl : OpenGlControlBase
     public void ScaleSelected(float factor)
     {
         if (!HasSelection || factor <= 0) return;
+        SaveUndoState();
         var item = _sceneObjects[_selectedObjectIndex];
         var next = Vector3.Clamp(item.Transform.Scale * factor, new Vector3(0.05f), new Vector3(20f));
         item.Transform = item.Transform with { Scale = next };
+        RebuildSceneMesh();
+    }
+
+    public void DeleteSelected()
+    {
+        if (!HasSelection) return;
+        SaveUndoState();
+        _sceneObjects.RemoveAt(_selectedObjectIndex);
+        _selectedObjectIndex = _sceneObjects.Count == 0 ? -1 : Math.Min(_selectedObjectIndex, _sceneObjects.Count - 1);
+        RebuildSceneMesh();
+    }
+
+    public void DuplicateSelected()
+    {
+        if (!HasSelection) return;
+        SaveUndoState();
+        var source = _sceneObjects[_selectedObjectIndex];
+        var duplicate = new SceneObject($"{source.Name} Copy", source.Mesh)
+        {
+            Transform = source.Transform with
+            {
+                Position = source.Transform.Position + new Vector3(0.5f, 0, 0)
+            }
+        };
+        _sceneObjects.Insert(_selectedObjectIndex + 1, duplicate);
+        _selectedObjectIndex++;
         RebuildSceneMesh();
     }
 
