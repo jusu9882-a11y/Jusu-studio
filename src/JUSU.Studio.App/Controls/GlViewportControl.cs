@@ -34,6 +34,9 @@ public sealed class GlViewportControl : OpenGlControlBase
     private Point _pointerDown;
     private bool _pointerMoved;
     public IReadOnlyList<string> ObjectNames => _sceneObjects.Select(item => item.Name).ToArray();
+    public int ObjectCount => _sceneObjects.Count;
+    public int VertexCount => _sceneObjects.Sum(item => item.Mesh.Vertices.Count);
+    public int TriangleCount => VertexCount / 3;
     public int SelectedObjectIndex => _selectedObjectIndex;
     public SceneTransform? SelectedTransform => HasSelection ? _sceneObjects[_selectedObjectIndex].Transform : null;
     public event EventHandler? SceneChanged;
