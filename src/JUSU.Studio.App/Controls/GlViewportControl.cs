@@ -3,7 +3,9 @@ using Avalonia.Input;
 using Avalonia.OpenGL;
 using Avalonia.OpenGL.Controls;
 using Silk.NET.OpenGL;
-using JUSU.Studio.Core.Geometry;\nusing JUSU.Studio.Core.Scene;\nusing System.Numerics;
+using JUSU.Studio.Core.Geometry;
+using JUSU.Studio.Core.Scene;
+using System.Numerics;
 using JUSU.Studio.Rendering.Camera;
 
 namespace JUSU.Studio.App.Controls;
