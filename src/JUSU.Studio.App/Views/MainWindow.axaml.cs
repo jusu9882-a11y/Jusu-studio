@@ -332,6 +332,12 @@ public partial class MainWindow : Window
             vm.ProjectStatus = Viewport.FrameSelected() ? "Viewport centered on selected object." : "Select an object to frame it.";
     }
 
+    private void FrameAll_Click(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is MainWindowViewModel vm)
+            vm.ProjectStatus = Viewport.FrameAll() ? "Viewport fitted to the complete scene." : "Add or import geometry before framing the scene.";
+    }
+
     private void ResetView_Click(object? sender, RoutedEventArgs e) => Viewport.ResetView();
 
     private void GizmoMode_Click(object? sender, RoutedEventArgs e)

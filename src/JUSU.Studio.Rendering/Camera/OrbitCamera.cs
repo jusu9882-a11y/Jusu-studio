@@ -17,6 +17,17 @@ public sealed class OrbitCamera
         Target = position;
     }
 
+    public void Fit(Vector3 center, float radius, float aspect)
+    {
+        if (!float.IsFinite(center.X) || !float.IsFinite(center.Y) || !float.IsFinite(center.Z) ||
+            !float.IsFinite(radius) || radius < 0 || !float.IsFinite(aspect) || aspect <= 0)
+            throw new ArgumentOutOfRangeException(nameof(radius), "Camera fit values must be finite and valid.");
+
+        Target = center;
+        var narrowestHalfExtent = Math.Min(1f, Math.Max(aspect, 0.1f));
+        Distance = Math.Clamp(radius + radius * 1.35f / narrowestHalfExtent, 2.5f, 10000f);
+    }
+
     public void Orbit(float deltaX, float deltaY)
     {
         Yaw += deltaX * 0.008f;
@@ -25,7 +36,7 @@ public sealed class OrbitCamera
 
     public void Zoom(float wheelDelta)
     {
-        Distance = Math.Clamp(Distance - wheelDelta * 0.65f, 2.5f, 30f);
+        Distance = Math.Clamp(Distance - wheelDelta * 0.65f, 2.5f, 10000f);
     }
 
     public void Reset()

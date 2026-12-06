@@ -360,6 +360,47 @@ public sealed class GlViewportControl : OpenGlControlBase
         return true;
     }
 
+    public bool FrameAll()
+    {
+        if (_sceneObjects.Count == 0) return false;
+
+        var hasVertex = false;
+        var minimum = new Vector3(float.PositiveInfinity);
+        var maximum = new Vector3(float.NegativeInfinity);
+        foreach (var item in _sceneObjects)
+        {
+            var matrix = item.Transform.ToMatrix();
+            foreach (var vertex in item.Mesh.Vertices)
+            {
+                var world = Vector3.Transform(vertex, matrix);
+                if (!IsFinite(world)) continue;
+                minimum = Vector3.Min(minimum, world);
+                maximum = Vector3.Max(maximum, world);
+                hasVertex = true;
+            }
+        }
+
+        if (!hasVertex) return false;
+
+        var center = (minimum + maximum) * 0.5f;
+        var radius = 0f;
+        foreach (var item in _sceneObjects)
+        {
+            var matrix = item.Transform.ToMatrix();
+            foreach (var vertex in item.Mesh.Vertices)
+            {
+                var world = Vector3.Transform(vertex, matrix);
+                if (IsFinite(world))
+                    radius = Math.Max(radius, Vector3.Distance(center, world));
+            }
+        }
+
+        var aspect = (float)(Math.Max(1, Bounds.Width) / Math.Max(1, Bounds.Height));
+        _camera.Fit(center, Math.Max(radius, 0.5f), aspect);
+        RequestNextFrameRendering();
+        return true;
+    }
+
     public void AddCube() => AddPrimitive(PrimitiveFactory.CreateCube());
 
     public void AddSphere() => AddPrimitive(PrimitiveFactory.CreateUvSphere());
