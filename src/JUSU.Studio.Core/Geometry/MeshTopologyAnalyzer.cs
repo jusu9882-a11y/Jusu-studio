@@ -69,7 +69,7 @@ public static class MeshTopologyAnalyzer
         {
             var scaled = Math.Round((double)value / step, MidpointRounding.AwayFromZero);
             if (!double.IsFinite(scaled) || scaled < long.MinValue || scaled > long.MaxValue)
-                throw new ArgumentOutOfRangeException(nameof(tolerance), "Weld tolerance is too small for the mesh coordinate range.");
+                throw new ArgumentOutOfRangeException(nameof(step), "Weld tolerance is too small for the mesh coordinate range.");
             return (long)scaled;
         }
 
