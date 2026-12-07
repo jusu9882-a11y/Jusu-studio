@@ -25,6 +25,11 @@ public partial class MainWindowViewModel : ObservableObject
     private string infillDensity = "15";
 
     [ObservableProperty]
+    private string selectedInfillPattern = nameof(InfillPattern.Lines);
+
+    public string[] InfillPatterns { get; } = Enum.GetNames<InfillPattern>();
+
+    [ObservableProperty]
     private string printSpeed = "45";
 
     [ObservableProperty]
