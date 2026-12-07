@@ -126,7 +126,7 @@ public sealed class GlViewportControl : OpenGlControlBase
     private readonly OrbitCamera _camera = new();
 
     private sealed record ObjectState(string Name, string? GroupName, bool IsHidden, bool IsLocked, MeshData Mesh, SceneTransform Transform);
-    private sealed record EditorState(ObjectState[] Objects, int SelectedIndex, int[] SelectedIndices);
+    private sealed record EditorState(ObjectState[] Objects, int SelectedIndex, int[] SelectedIndices, string[] CollapsedGroups);
 
     private static readonly float[] GridVertices = BuildGridVertices();
 
@@ -932,7 +932,7 @@ public sealed class GlViewportControl : OpenGlControlBase
 
     private EditorState CaptureState() =>
         new(_sceneObjects.Select(item => new ObjectState(item.Name, item.GroupName, item.IsHidden, item.IsLocked, item.Mesh, item.Transform)).ToArray(),
-            _selectedObjectIndex, _selectedObjectIndices.ToArray());
+            _selectedObjectIndex, _selectedObjectIndices.ToArray(), _collapsedGroups.ToArray());
 
     private void RestoreState(EditorState state)
     {
@@ -944,6 +944,13 @@ public sealed class GlViewportControl : OpenGlControlBase
         foreach (var index in state.SelectedIndices)
             if (index >= 0 && index < _sceneObjects.Count) _selectedObjectIndices.Add(index);
         if (HasSelection) _selectedObjectIndices.Add(_selectedObjectIndex);
+        _collapsedGroups.Clear();
+        var restoredGroups = _sceneObjects
+            .Where(item => !string.IsNullOrWhiteSpace(item.GroupName))
+            .Select(item => item.GroupName!)
+            .ToHashSet(StringComparer.Ordinal);
+        foreach (var groupName in state.CollapsedGroups)
+            if (restoredGroups.Contains(groupName)) _collapsedGroups.Add(groupName);
         RebuildSceneMesh();
     }
 
