@@ -275,7 +275,7 @@ public partial class MainWindow : Window
                     var imported = await MeshFileService.ImportAsync(stream, file.Name);
                     importedItems.AddRange(imported);
                 }
-                catch (Exception ex) when (ex is InvalidDataException or NotSupportedException or IOException)
+                catch (Exception ex) when (ex is IOException or NotSupportedException)
                 {
                     throw new InvalidDataException($"Could not import '{file.Name}': {ex.Message}", ex);
                 }
