@@ -247,6 +247,11 @@ public sealed class GlViewportControl : OpenGlControlBase
         if (_workPlanes[index].IsVisible == visible) return true;
         SaveUndoState();
         _workPlanes[index] = _workPlanes[index] with { IsVisible = visible };
+        if (!visible && _activeWorkPlaneId == id)
+            _activeWorkPlaneId = _workPlanes.FirstOrDefault(item => item.IsVisible)?.Id;
+        if (!visible && _constructionPlacementPlane is not null)
+            _constructionPlacementPlane = ActiveWorkPlane?.Geometry;
+        _constructionPreviewPoint = null;
         SceneChanged?.Invoke(this, EventArgs.Empty);
         RequestNextFrameRendering();
         return true;
