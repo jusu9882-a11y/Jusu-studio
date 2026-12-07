@@ -161,7 +161,7 @@ public partial class MainWindow : Window
         SyncTwoPointMeasurement();
         if (DataContext is MainWindowViewModel vm)
             vm.ProjectStatus = enable
-                ? "Distance measurement active: click two visible mesh vertices."
+                ? "Distance measurement active: click two points on visible mesh surfaces."
                 : "Distance measurement stopped."; 
     }
 
