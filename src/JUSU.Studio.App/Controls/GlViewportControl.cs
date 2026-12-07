@@ -41,6 +41,7 @@ public sealed class GlViewportControl : OpenGlControlBase
     public int SelectedObjectIndex => _selectedObjectIndex;
     public IReadOnlyCollection<int> SelectedObjectIndices => _selectedObjectIndices.OrderBy(index => index).ToArray();
     public int SelectionCount => _selectedObjectIndices.Count;
+    public string? SelectedGroupName => HasSelection ? _sceneObjects[_selectedObjectIndex].GroupName : null;
     public SceneTransform? SelectedTransform => HasSelection ? _sceneObjects[_selectedObjectIndex].Transform : null;
     public event EventHandler? SceneChanged;
     private int _yawLocation;
@@ -60,7 +61,7 @@ public sealed class GlViewportControl : OpenGlControlBase
     private Vector3 _gizmoStartPosition;
     private readonly OrbitCamera _camera = new();
 
-    private sealed record ObjectState(string Name, MeshData Mesh, SceneTransform Transform);
+    private sealed record ObjectState(string Name, string? GroupName, MeshData Mesh, SceneTransform Transform);
     private sealed record EditorState(ObjectState[] Objects, int SelectedIndex, int[] SelectedIndices);
 
     private static readonly float[] GridVertices = BuildGridVertices();
@@ -436,11 +437,52 @@ public sealed class GlViewportControl : OpenGlControlBase
 
     public void SelectObject(int index)
     {
-        if (index < 0 || index >= _sceneObjects.Count) return;
+        if (index < 0 || index >= _sceneObjects.Count || _sceneObjects[index].IsLocked || _sceneObjects[index].IsHidden) return;
         _selectedObjectIndex = index;
         _selectedObjectIndices.Clear();
         _selectedObjectIndices.Add(index);
         RebuildSceneMesh();
+    }
+
+    public bool GroupSelection(string name)
+    {
+        var normalized = name?.Trim();
+        if (_selectedObjectIndices.Count < 2)
+            throw new InvalidOperationException("Select at least two objects before creating a group.");
+        if (string.IsNullOrWhiteSpace(normalized) || normalized.Length > 80)
+            throw new ArgumentException("Group names must contain 1–80 characters.", nameof(name));
+        SaveUndoState();
+        foreach (var index in _selectedObjectIndices)
+            _sceneObjects[index].GroupName = normalized;
+        RebuildSceneMesh();
+        return true;
+    }
+
+    public bool RenameSelectedGroup(string name)
+    {
+        if (!HasSelection || string.IsNullOrWhiteSpace(_sceneObjects[_selectedObjectIndex].GroupName))
+            return false;
+        var normalized = name?.Trim();
+        if (string.IsNullOrWhiteSpace(normalized) || normalized.Length > 80)
+            throw new ArgumentException("Group names must contain 1–80 characters.", nameof(name));
+        var oldName = _sceneObjects[_selectedObjectIndex].GroupName;
+        if (string.Equals(oldName, normalized, StringComparison.Ordinal)) return false;
+        SaveUndoState();
+        foreach (var item in _sceneObjects.Where(item => string.Equals(item.GroupName, oldName, StringComparison.Ordinal)))
+            item.GroupName = normalized;
+        RebuildSceneMesh();
+        return true;
+    }
+
+    public bool UngroupSelection()
+    {
+        var groupName = SelectedGroupName;
+        if (string.IsNullOrWhiteSpace(groupName)) return false;
+        SaveUndoState();
+        foreach (var item in _sceneObjects.Where(item => string.Equals(item.GroupName, groupName, StringComparison.Ordinal)))
+            item.GroupName = null;
+        RebuildSceneMesh();
+        return true;
     }
 
     public bool RenameSelected(string name)
@@ -575,14 +617,14 @@ public sealed class GlViewportControl : OpenGlControlBase
     }
 
     private EditorState CaptureState() =>
-        new(_sceneObjects.Select(item => new ObjectState(item.Name, item.Mesh, item.Transform)).ToArray(),
+        new(_sceneObjects.Select(item => new ObjectState(item.Name, item.GroupName, item.Mesh, item.Transform)).ToArray(),
             _selectedObjectIndex, _selectedObjectIndices.ToArray());
 
     private void RestoreState(EditorState state)
     {
         _sceneObjects.Clear();
         foreach (var item in state.Objects)
-            _sceneObjects.Add(new SceneObject(item.Name, item.Mesh) { Transform = item.Transform });
+            _sceneObjects.Add(new SceneObject(item.Name, item.Mesh) { GroupName = item.GroupName, Transform = item.Transform });
         _selectedObjectIndex = state.SelectedIndex;
         _selectedObjectIndices.Clear();
         foreach (var index in state.SelectedIndices)
@@ -603,6 +645,7 @@ public sealed class GlViewportControl : OpenGlControlBase
         var bestDistance = 34d * 34d;
         for (var i = 0; i < _sceneObjects.Count; i++)
         {
+            if (_sceneObjects[i].IsHidden || _sceneObjects[i].IsLocked) continue;
             var position = _sceneObjects[i].Transform.Position - _camera.Target;
             var cy = MathF.Cos(_camera.Yaw);
             var sy = MathF.Sin(_camera.Yaw);
@@ -806,6 +849,7 @@ public sealed class GlViewportControl : OpenGlControlBase
         {
             var item = _sceneObjects[i];
             var matrix = item.Transform.ToMatrix();
+            if (item.IsHidden) continue;
             var selected = _selectedObjectIndices.Contains(i);
             foreach (var vertex in item.Mesh.Vertices)
             {
