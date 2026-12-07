@@ -166,6 +166,18 @@
                   </Grid>
                   <Button Content="Align Selection to Custom Plane" Click="AlignSelectionToCustomPlane_Click" />
                   <TextBlock Text="The normal defines the plane orientation. A zero normal is invalid." Foreground="#7E899D" FontSize="10" TextWrapping="Wrap" />
+                  <Separator Margin="0,6" />
+                  <TextBlock Text="WORK-PLANE MANAGER" Foreground="#AAB3C5" FontSize="11" FontWeight="Bold" />
+                  <TextBlock Text="Name for new or renamed work plane" Foreground="#929DB2" FontSize="10" />
+                  <TextBox Text="{Binding WorkPlaneNameInput, Mode=TwoWay}" Watermark="Work Plane" />
+                  <Button Content="Create Work Plane from Custom Coordinates" Click="CreateWorkPlane_Click" />
+                  <TextBlock Text="Saved work planes" Foreground="#929DB2" FontSize="10" />
+                  <ComboBox ItemsSource="{Binding WorkPlaneNames}" SelectedItem="{Binding SelectedWorkPlaneName, Mode=TwoWay}" />
+                  <Button Content="Activate Selected Work Plane" Click="ActivateWorkPlane_Click" />
+                  <Button Content="Rename Selected Work Plane" Click="RenameWorkPlane_Click" />
+                  <Button Content="Toggle Selected Plane Visibility" Click="ToggleWorkPlaneVisibility_Click" />
+                  <Button Content="Delete Selected Work Plane" Click="DeleteWorkPlane_Click" />
+                  <TextBlock Text="The active visible work plane is shown in the viewport. Work planes, visibility and the active selection are saved in .jusu projects." Foreground="#7E899D" FontSize="10" TextWrapping="Wrap" />
                   <Button Content="Click Viewport to Place Selection" Click="ToggleConstructionPlacement_Click" />
                   <TextBlock Text="The viewport displays the active work-plane grid and a live placement crosshair. Move the pointer to preview the hit point; click to place the selected set with its first object origin at that point. Grid snapping is applied when enabled. Click the button again to exit placement mode." Foreground="#7E899D" FontSize="10" TextWrapping="Wrap" />
                   <Separator Margin="0,6" />
