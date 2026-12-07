@@ -32,6 +32,8 @@ public static class SceneProjectSerializer
             {
                 Name = item.Name,
                 GroupName = item.GroupName,
+                IsHidden = item.IsHidden,
+                IsLocked = item.IsLocked,
                 MeshName = item.Mesh.Name,
                 Vertices = item.Mesh.Vertices.SelectMany(vertex =>
                     new[] { vertex.X, vertex.Y, vertex.Z }).ToArray(),
@@ -83,6 +85,8 @@ public static class SceneProjectSerializer
             result.Add(new SceneObject(item.Name, new Geometry.MeshData(item.MeshName, vertices))
             {
                 GroupName = string.IsNullOrWhiteSpace(item.GroupName) ? null : item.GroupName,
+                IsHidden = item.IsHidden,
+                IsLocked = item.IsLocked,
                 Transform = new SceneTransform
                 {
                     Position = position,
@@ -114,6 +118,8 @@ public static class SceneProjectSerializer
         public string Name { get; set; } = string.Empty;
         public string MeshName { get; set; } = string.Empty;
         public string? GroupName { get; set; }
+        public bool IsHidden { get; set; }
+        public bool IsLocked { get; set; }
         public float[]? Vertices { get; set; }
         public float[]? Position { get; set; }
         public float[]? RotationDegrees { get; set; }
