@@ -79,7 +79,7 @@ public partial class MainWindowViewModel : ObservableObject
             LayerHeight = layer,
             NozzleDiameter = nozzle,
             FilamentDiameter = filament,
-            InfillDensity = infillPercent / 100f,
+            InfillDensity = infillPercent / 100f,\n            InfillPattern = Enum.Parse<InfillPattern>(SelectedInfillPattern, ignoreCase: false),
             PrintSpeed = speed,
             TravelSpeed = travel,
             BedWidth = width,
