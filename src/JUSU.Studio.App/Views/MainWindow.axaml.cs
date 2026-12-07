@@ -135,7 +135,8 @@ public partial class MainWindow : Window
         if (!_refreshingSceneUi)
             SyncMeasurementInspector();
     }
-\n    private void RenameObject_Click(object? sender, RoutedEventArgs e)
+
+    private void RenameObject_Click(object? sender, RoutedEventArgs e)
     {
         if (DataContext is not MainWindowViewModel vm || Viewport.SelectedObjectIndex < 0)
             return;
