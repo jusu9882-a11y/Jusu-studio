@@ -83,6 +83,20 @@ public sealed class SceneProjectSerializerTests
         Assert.Equal(0, destination.Length);
     }
 
+    [Fact]
+    public async Task SaveAndLoadProjectAsync_PreservesSceneUnit()
+    {
+        var scene = new[] { CreateObject() };
+        await using var stream = new MemoryStream();
+
+        await SceneProjectSerializer.SaveAsync(stream, scene, MeasurementUnit.Inch);
+        stream.Position = 0;
+        var loaded = await SceneProjectSerializer.LoadProjectAsync(stream);
+
+        Assert.Equal(MeasurementUnit.Inch, loaded.SceneUnit);
+        Assert.Single(loaded.Objects);
+    }
+
     private static SceneObject CreateObject()
     {
         var mesh = new MeshData("Triangle",
