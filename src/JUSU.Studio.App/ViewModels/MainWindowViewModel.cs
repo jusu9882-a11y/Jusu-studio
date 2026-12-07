@@ -76,6 +76,9 @@ public partial class MainWindowViewModel : ObservableObject
     [ObservableProperty] private string placementX = "0";
     [ObservableProperty] private string placementY = "0";
     [ObservableProperty] private string placementZ = "0";
+    [ObservableProperty] private string workPlaneNameInput = "Work Plane";
+    [ObservableProperty] private string selectedWorkPlaneName = "";
+    public string[] WorkPlaneNames { get; set; } = [];
 
     [ObservableProperty] private string positionX = "0";
     [ObservableProperty] private string positionY = "0";
