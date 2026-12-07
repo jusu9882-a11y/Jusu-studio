@@ -369,8 +369,29 @@ public sealed class GlViewportControl : OpenGlControlBase
     {
         ArgumentNullException.ThrowIfNull(destination);
         ArgumentNullException.ThrowIfNull(profile);
+        if (!destination.CanWrite)
+            throw new ArgumentException("The destination stream must be writable.", nameof(destination));
+
         var result = SlicerEngine.Slice(_sceneObjects, profile, cancellationToken);
-        await GCodeExporter.WriteAsync(destination, result, profile, cancellationToken);
+
+        // Generate and validate completely before touching the caller's destination.
+        // This prevents malformed output from leaving a partially written print file.
+        await using var validatedOutput = new MemoryStream();
+        await GCodeExporter.WriteAsync(validatedOutput, result, profile, cancellationToken);
+        cancellationToken.ThrowIfCancellationRequested();
+
+        var gcode = System.Text.Encoding.UTF8.GetString(validatedOutput.GetBuffer(), 0, checked((int)validatedOutput.Length));
+        var analysis = GCodeAnalyzer.Analyze(gcode);
+        if (!analysis.IsValid)
+        {
+            var details = string.Join("; ", analysis.Issues.Take(5)
+                .Select(issue => $"line {issue.LineNumber}: {issue.Message}"));
+            var remaining = analysis.Issues.Count > 5 ? $" (and {analysis.Issues.Count - 5} more)" : string.Empty;
+            throw new InvalidDataException($"Generated G-code failed validation: {details}{remaining}");
+        }
+
+        validatedOutput.Position = 0;
+        await validatedOutput.CopyToAsync(destination, cancellationToken);
         return result;
     }
 
