@@ -36,6 +36,8 @@ public sealed class GlViewportControl : OpenGlControlBase
     private Point _pointerDown;
     private bool _pointerMoved;
     private bool _distanceMeasureMode;
+    private CustomConstructionPlane? _constructionPlacementPlane;
+    public bool IsConstructionPlacementMode => _constructionPlacementPlane.HasValue;
     private readonly List<Vector3> _distanceMeasurementPoints = [];
     public IReadOnlyList<string> ObjectNames => _sceneObjects.Select(item => item.Name).ToArray();
     public IReadOnlyList<SceneObject> SceneObjects => _sceneObjects.ToArray();
@@ -192,6 +194,15 @@ public sealed class GlViewportControl : OpenGlControlBase
     public bool IsDistanceMeasureMode => _distanceMeasureMode;
     public IReadOnlyList<Vector3> DistanceMeasurementPoints => _distanceMeasurementPoints.ToArray();
     public event EventHandler? DistanceMeasurementChanged;
+    public event Action<Vector3>? ConstructionPointPlaced;
+
+    public void SetConstructionPlacementMode(CustomConstructionPlane? plane)
+    {
+        _constructionPlacementPlane = plane is null
+            ? null
+            : ConstructionPlaneService.Create(plane.Value.Origin, plane.Value.Normal);
+        RequestNextFrameRendering();
+    }
 
     public void SetDistanceMeasureMode(bool enabled)
     {
@@ -405,7 +416,18 @@ public sealed class GlViewportControl : OpenGlControlBase
         base.OnPointerReleased(e);
         if (_dragging && !_pointerMoved && _gizmoAxis < 0)
         {
-            if (_distanceMeasureMode)
+            if (_constructionPlacementPlane is { } placementPlane)
+            {
+                if (TryCreateViewportRay(e.GetPosition(this), out var rayOrigin, out var rayDirection) &&
+                    ConstructionPlaneService.TryIntersectRay(rayOrigin, rayDirection, placementPlane, out var point))
+                {
+                    if (GridSnappingEnabled)
+                        point = GridSnapService.Snap(point, GridSnapIncrement);
+                    if (PlaceSelectionOrigin(point))
+                        ConstructionPointPlaced?.Invoke(point);
+                }
+            }
+            else if (_distanceMeasureMode)
             {
                 if (TryPickSurfacePoint(e.GetPosition(this), out var point))
                 {
@@ -445,6 +467,41 @@ public sealed class GlViewportControl : OpenGlControlBase
         _camera.Orbit((float)(current.X - _lastPointer.X), (float)(current.Y - _lastPointer.Y));
         _lastPointer = current;
         RequestNextFrameRendering();
+    }
+
+    private bool TryCreateViewportRay(Point pointer, out Vector3 rayOrigin, out Vector3 rayDirection)
+    {
+        rayOrigin = default;
+        rayDirection = default;
+        var width = (float)Bounds.Width;
+        var height = (float)Bounds.Height;
+        if (!float.IsFinite(width) || !float.IsFinite(height) || width <= 0f || height <= 0f)
+            return false;
+
+        var ndcX = (float)(2d * pointer.X / width - 1d);
+        var ndcY = (float)(1d - 2d * pointer.Y / height);
+        var aspect = width / height;
+        var cosPitch = MathF.Cos(_camera.Pitch);
+        var sinPitch = MathF.Sin(_camera.Pitch);
+        var cosYaw = MathF.Cos(_camera.Yaw);
+        var sinYaw = MathF.Sin(_camera.Yaw);
+
+        Vector3 InverseCameraRotation(Vector3 value)
+        {
+            var unpitched = new Vector3(
+                value.X,
+                value.Y * cosPitch + value.Z * sinPitch,
+                -value.Y * sinPitch + value.Z * cosPitch);
+            return new Vector3(
+                unpitched.X * cosYaw + unpitched.Z * sinYaw,
+                unpitched.Y,
+                -unpitched.X * sinYaw + unpitched.Z * cosYaw);
+        }
+
+        var cameraOffset = InverseCameraRotation(new Vector3(0f, 0f, -_camera.Distance));
+        rayOrigin = _camera.Target + cameraOffset;
+        rayDirection = Vector3.Normalize(InverseCameraRotation(new Vector3(ndcX * aspect, ndcY, 1f)));
+        return float.IsFinite(rayDirection.X) && float.IsFinite(rayDirection.Y) && float.IsFinite(rayDirection.Z);
     }
 
     protected override void OnPointerWheelChanged(PointerWheelEventArgs e)
