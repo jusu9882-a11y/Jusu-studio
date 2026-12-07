@@ -32,9 +32,69 @@ public sealed class GlViewportControl : OpenGlControlBase
     private readonly Stack<EditorState> _redo = new();
     private int _selectedObjectIndex = -1;
     private readonly HashSet<int> _selectedObjectIndices = [];
+    private readonly HashSet<string> _collapsedGroups = new(StringComparer.Ordinal);
     private Point _pointerDown;
     private bool _pointerMoved;
-    public IReadOnlyList<string> ObjectNames => _sceneObjects.Select(item => string.IsNullOrWhiteSpace(item.GroupName) ? item.Name : $"[{item.GroupName}] {item.Name}").ToArray();
+    public IReadOnlyList<string> ObjectNames => _sceneObjects.Select(item => item.Name).ToArray();
+    public IReadOnlyList<string> HierarchyRows
+    {
+        get
+        {
+            var rows = new List<string>();
+            foreach (var group in _sceneObjects.Where(item => !string.IsNullOrWhiteSpace(item.GroupName))
+                         .GroupBy(item => item.GroupName!, StringComparer.Ordinal))
+            {
+                var collapsed = _collapsedGroups.Contains(group.Key);
+                rows.Add($"{(collapsed ? "▸" : "▾")} {group.Key} ({group.Count()})");
+                if (!collapsed)
+                    rows.AddRange(group.Select(item => $"   {item.Name}"));
+            }
+            rows.AddRange(_sceneObjects.Where(item => string.IsNullOrWhiteSpace(item.GroupName)).Select(item => item.Name));
+            return rows;
+        }
+    }
+    public IReadOnlyList<int> HierarchyRowObjectIndices
+    {
+        get
+        {
+            var rows = new List<int>();
+            foreach (var group in _sceneObjects.Where(item => !string.IsNullOrWhiteSpace(item.GroupName))
+                         .GroupBy(item => item.GroupName!, StringComparer.Ordinal))
+            {
+                rows.Add(-1);
+                if (!_collapsedGroups.Contains(group.Key))
+                    rows.AddRange(group.Select(item => _sceneObjects.IndexOf(item)));
+            }
+            rows.AddRange(_sceneObjects.Select((item, index) => (item, index))
+                .Where(pair => string.IsNullOrWhiteSpace(pair.item.GroupName)).Select(pair => pair.index));
+            return rows;
+        }
+    }
+    public IReadOnlyList<string?> HierarchyRowGroupNames
+    {
+        get
+        {
+            var rows = new List<string?>();
+            foreach (var group in _sceneObjects.Where(item => !string.IsNullOrWhiteSpace(item.GroupName))
+                         .GroupBy(item => item.GroupName!, StringComparer.Ordinal))
+            {
+                rows.Add(group.Key);
+                if (!_collapsedGroups.Contains(group.Key))
+                    rows.AddRange(group.Select(_ => (string?)null));
+            }
+            rows.AddRange(_sceneObjects.Where(item => string.IsNullOrWhiteSpace(item.GroupName)).Select(_ => (string?)null));
+            return rows;
+        }
+    }
+
+    public bool ToggleGroupCollapsed(string groupName)
+    {
+        if (!_sceneObjects.Any(item => string.Equals(item.GroupName, groupName, StringComparison.Ordinal)))
+            return false;
+        if (!_collapsedGroups.Add(groupName)) _collapsedGroups.Remove(groupName);
+        SceneChanged?.Invoke(this, EventArgs.Empty);
+        return true;
+    }
     public int ObjectCount => _sceneObjects.Count;
     public int VertexCount => _sceneObjects.Sum(item => item.Mesh.Vertices.Count);
     public int TriangleCount => VertexCount / 3;
@@ -490,6 +550,43 @@ public sealed class GlViewportControl : OpenGlControlBase
                 _selectedObjectIndices.Remove(index);
             if (HasSelection && !_selectedObjectIndices.Contains(_selectedObjectIndex))
                 _selectedObjectIndex = _selectedObjectIndices.Count == 0 ? -1 : _selectedObjectIndices.Max();
+        }
+        RebuildSceneMesh();
+        return true;
+    }
+
+    public bool ApplySelectedGroupTransform(SceneTransform desired)
+    {
+        ArgumentNullException.ThrowIfNull(desired);
+        var groupName = SelectedGroupName;
+        if (string.IsNullOrWhiteSpace(groupName)) return false;
+        var members = _sceneObjects.Where(item => string.Equals(item.GroupName, groupName, StringComparison.Ordinal)).ToArray();
+        if (members.Length == 0 || members.Any(item => item.IsLocked)) return false;
+        var anchor = _sceneObjects[_selectedObjectIndex];
+        var current = anchor.Transform;
+        if (!IsFinite(desired.Position) || !IsFinite(desired.RotationDegrees) || !IsFinite(desired.Scale) ||
+            desired.Scale.X <= 0 || desired.Scale.Y <= 0 || desired.Scale.Z <= 0 ||
+            desired.Scale.X > 20 || desired.Scale.Y > 20 || desired.Scale.Z > 20)
+            throw new ArgumentOutOfRangeException(nameof(desired), "Transform values must be finite and scale must be greater than 0 and no more than 20.");
+
+        var ratio = new Vector3(desired.Scale.X / current.Scale.X, desired.Scale.Y / current.Scale.Y, desired.Scale.Z / current.Scale.Z);
+        var radians = (desired.RotationDegrees - current.RotationDegrees) * (MathF.PI / 180f);
+        var deltaRotation = Quaternion.CreateFromYawPitchRoll(radians.Y, radians.X, radians.Z);
+        SaveUndoState();
+        foreach (var item in members)
+        {
+            var relative = item.Transform.Position - current.Position;
+            var nextPosition = desired.Position + Vector3.Transform(relative * ratio, deltaRotation);
+            var nextScale = item.Transform.Scale * ratio;
+            var nextRotation = item == anchor
+                ? desired.RotationDegrees
+                : item.Transform.RotationDegrees + (desired.RotationDegrees - current.RotationDegrees);
+            item.Transform = new SceneTransform
+            {
+                Position = nextPosition,
+                RotationDegrees = nextRotation,
+                Scale = nextScale
+            };
         }
         RebuildSceneMesh();
         return true;
