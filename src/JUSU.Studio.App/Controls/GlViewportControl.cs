@@ -42,6 +42,7 @@ public sealed class GlViewportControl : OpenGlControlBase
     public IReadOnlyCollection<int> SelectedObjectIndices => _selectedObjectIndices.OrderBy(index => index).ToArray();
     public int SelectionCount => _selectedObjectIndices.Count;
     public string? SelectedGroupName => HasSelection ? _sceneObjects[_selectedObjectIndex].GroupName : null;
+    public string? SelectedObjectName => HasSelection ? _sceneObjects[_selectedObjectIndex].Name : null;
     public bool SelectedGroupIsHidden => HasSelection && !string.IsNullOrWhiteSpace(SelectedGroupName) && _sceneObjects.Where(item => item.GroupName == SelectedGroupName).All(item => item.IsHidden);
     public bool SelectedGroupIsLocked => HasSelection && !string.IsNullOrWhiteSpace(SelectedGroupName) && _sceneObjects.Where(item => item.GroupName == SelectedGroupName).All(item => item.IsLocked);
     public SceneTransform? SelectedTransform => HasSelection ? _sceneObjects[_selectedObjectIndex].Transform : null;
