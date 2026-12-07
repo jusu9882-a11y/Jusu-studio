@@ -1,6 +1,7 @@
 using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
-using JUSU.Studio.Slicer.Slicing;\nusing JUSU.Studio.Core.Geometry;
+using JUSU.Studio.Slicer.Slicing;
+using JUSU.Studio.Core.Geometry;
 
 namespace JUSU.Studio.App.ViewModels;
 
