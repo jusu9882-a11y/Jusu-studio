@@ -7,7 +7,7 @@ namespace JUSU.Studio.Core.Scene;
 /// <summary>Versioned JSON persistence for native .jusu scene projects.</summary>
 public static class SceneProjectSerializer
 {
-    private const int CurrentFormatVersion = 1;
+    private const int CurrentFormatVersion = 2;
     private const int MaximumObjects = 1000;
     private const int MaximumVertexCountPerObject = 2_000_000;
 
@@ -31,6 +31,7 @@ public static class SceneProjectSerializer
             Objects = objects.Select(item => new ProjectObject
             {
                 Name = item.Name,
+                GroupName = item.GroupName,
                 MeshName = item.Mesh.Name,
                 Vertices = item.Mesh.Vertices.SelectMany(vertex =>
                     new[] { vertex.X, vertex.Y, vertex.Z }).ToArray(),
@@ -51,7 +52,7 @@ public static class SceneProjectSerializer
             source, JsonOptions, cancellationToken)
             ?? throw new InvalidDataException("The project file is empty or invalid.");
 
-        if (document.FormatVersion != CurrentFormatVersion)
+        if (document.FormatVersion is not (1 or CurrentFormatVersion))
             throw new InvalidDataException($"Unsupported JUSU project format version: {document.FormatVersion}.");
         if (document.Objects is null || document.Objects.Count > MaximumObjects)
             throw new InvalidDataException("The project contains an invalid number of scene objects.");
@@ -81,6 +82,7 @@ public static class SceneProjectSerializer
 
             result.Add(new SceneObject(item.Name, new Geometry.MeshData(item.MeshName, vertices))
             {
+                GroupName = string.IsNullOrWhiteSpace(item.GroupName) ? null : item.GroupName,
                 Transform = new SceneTransform
                 {
                     Position = position,
@@ -111,6 +113,7 @@ public static class SceneProjectSerializer
     {
         public string Name { get; set; } = string.Empty;
         public string MeshName { get; set; } = string.Empty;
+        public string? GroupName { get; set; }
         public float[]? Vertices { get; set; }
         public float[]? Position { get; set; }
         public float[]? RotationDegrees { get; set; }
