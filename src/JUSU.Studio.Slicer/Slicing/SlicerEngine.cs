@@ -77,8 +77,13 @@ public static class SlicerEngine
         profile.Validate();
         if (objects.Count == 0) throw new InvalidOperationException("Add or import a mesh before slicing.");
 
+        // Hidden scene objects are editor-only and must never be included in a print.
+        var printableObjects = objects.Where(item => !item.IsHidden).ToArray();
+        if (printableObjects.Length == 0)
+            throw new InvalidOperationException("There are no visible objects to slice. Show at least one object first.");
+
         var triangles = new List<Vector3>();
-        foreach (var item in objects)
+        foreach (var item in printableObjects)
         {
             var matrix = item.Transform.ToMatrix();
             foreach (var vertex in item.Mesh.Vertices)
