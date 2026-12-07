@@ -12,6 +12,6 @@
     </PackageReference>
   </ItemGroup>
   <ItemGroup>
-    <ProjectReference Include="../JUSU.Studio.Core/JUSU.Studio.Core.csproj" />
+    <ProjectReference Include="../../src/JUSU.Studio.Core/JUSU.Studio.Core.csproj" />
   </ItemGroup>
 </Project>
