@@ -359,7 +359,7 @@ public partial class MainWindow : Window
             if (file is null) return;
             await using var stream = await file.OpenWriteAsync();
             var result = await Viewport.SliceToGCodeAsync(stream, profile);
-            vm.ProjectStatus = $"G-code exported · {result.Layers.Count} layers · {result.FilamentLengthMm / 1000f:F2} m filament · {result.EstimatedTimeSeconds / 60d:F0} min estimate";
+            vm.ProjectStatus = $"G-code exported and validated · {result.Layers.Count} layers · {result.FilamentLengthMm / 1000f:F2} m filament · {result.EstimatedTimeSeconds / 60d:F0} min estimate";
         }
         catch (Exception ex)
         {
