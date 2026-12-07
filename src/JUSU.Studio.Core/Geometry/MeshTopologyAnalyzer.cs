@@ -2,14 +2,15 @@ using System.Numerics;
 
 namespace JUSU.Studio.Core.Geometry;
 
-/// <summary>Topology summary based on undirected mesh-edge incidence.</summary>
+/// <summary>Topology summary based on undirected mesh-edge incidence and face winding.</summary>
 public sealed record MeshTopologyReport(
     int TriangleCount,
     int InspectedTriangleCount,
     int IgnoredInvalidTriangleCount,
     int UniqueEdgeCount,
     int BoundaryEdgeCount,
-    int NonManifoldEdgeCount)
+    int NonManifoldEdgeCount,
+    int InconsistentOrientationEdgeCount)
 {
     /// <summary>True when every inspected edge belongs to exactly two triangles and no invalid triangles were skipped.</summary>
     public bool IsClosedManifold =>
@@ -17,11 +18,17 @@ public sealed record MeshTopologyReport(
         IgnoredInvalidTriangleCount == 0 &&
         BoundaryEdgeCount == 0 &&
         NonManifoldEdgeCount == 0;
+
+    /// <summary>True when every inspected two-face edge has opposing directed edge use.</summary>
+    public bool HasConsistentOrientation =>
+        IgnoredInvalidTriangleCount == 0 &&
+        InconsistentOrientationEdgeCount == 0;
 }
 
 /// <summary>
 /// Inspects triangle-soup topology by welding endpoint coordinates into tolerance-sized buckets.
-/// This reports edge incidence only; it does not verify face orientation or self-intersections.
+/// Reports edge incidence and local face-winding consistency; it does not verify self-intersections,
+/// connected components, shell nesting, or global outward orientation.
 /// </summary>
 public static class MeshTopologyAnalyzer
 {
@@ -36,7 +43,7 @@ public static class MeshTopologyAnalyzer
 
         var quality = MeshQualityAnalyzer.Analyze(mesh);
         var invalidTriangles = quality.Issues.Select(issue => issue.TriangleIndex).ToHashSet();
-        var edgeUse = new Dictionary<EdgeKey, int>();
+        var edgeUse = new Dictionary<EdgeKey, (int Count, int DirectionBalance)>();
         var inspected = 0;
 
         for (var triangle = 0; triangle < quality.TriangleCount; triangle++)
@@ -59,8 +66,9 @@ public static class MeshTopologyAnalyzer
             inspected,
             invalidTriangles.Count,
             edgeUse.Count,
-            edgeUse.Count(pair => pair.Value == 1),
-            edgeUse.Count(pair => pair.Value > 2));
+            edgeUse.Count(pair => pair.Value.Count == 1),
+            edgeUse.Count(pair => pair.Value.Count > 2),
+            edgeUse.Count(pair => pair.Value.Count == 2 && Math.Abs(pair.Value.DirectionBalance) == 2));
     }
 
     private static VertexKey ToKey(Vector3 vertex, double tolerance)
@@ -79,12 +87,12 @@ public static class MeshTopologyAnalyzer
             Quantize(vertex.Z, tolerance));
     }
 
-    private static void AddEdge(Dictionary<EdgeKey, int> edgeUse, VertexKey first, VertexKey second)
+    private static void AddEdge(Dictionary<EdgeKey, (int Count, int DirectionBalance)> edgeUse, VertexKey first, VertexKey second)
     {
-        var key = Compare(first, second) <= 0
-            ? new EdgeKey(first, second)
-            : new EdgeKey(second, first);
-        edgeUse[key] = edgeUse.GetValueOrDefault(key) + 1;
+        var forward = Compare(first, second) <= 0;
+        var key = forward ? new EdgeKey(first, second) : new EdgeKey(second, first);
+        var current = edgeUse.GetValueOrDefault(key);
+        edgeUse[key] = (current.Count + 1, current.DirectionBalance + (forward ? 1 : -1));
     }
 
     private static int Compare(VertexKey left, VertexKey right)
