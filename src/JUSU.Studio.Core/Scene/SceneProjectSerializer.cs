@@ -107,6 +107,7 @@ public static class SceneProjectSerializer
 
     public static void ValidateObjectCollection(IReadOnlyList<SceneObject> objects)
     {
+        ArgumentNullException.ThrowIfNull(objects);
         if (objects.Count > MaximumObjects)
             throw new InvalidDataException("A scene can contain at most 1,000 objects.");
 
