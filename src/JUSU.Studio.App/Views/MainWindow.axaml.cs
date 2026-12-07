@@ -49,6 +49,8 @@ public partial class MainWindow : Window
     private void RefreshObjectSelector()
     {
         _refreshingSceneUi = true;
+        if (DataContext is MainWindowViewModel vm)
+            vm.SelectedSceneUnit = Viewport.SceneUnit.ToString();
         var names = Viewport.ObjectNames;
         ObjectSelector.ItemsSource = names;
         ObjectSelector.SelectedIndex = Viewport.SelectedObjectIndex;
