@@ -57,7 +57,7 @@ public partial class MainWindow : Window
         HierarchyList.SelectedIndex = selectedRow;
         HierarchyCount.Text = $"{Viewport.ObjectCount} OBJECT{(Viewport.ObjectCount == 1 ? "" : "S")}  ·  {Viewport.SelectionCount} SELECTED  ·  {Viewport.TriangleCount:N0} TRIANGLES  ·  {Viewport.VertexCount:N0} VERTICES";
         _refreshingSceneUi = false;
-        SyncTransformInspector();
+        SyncTransformInspector();\n        SyncMeasurementInspector();
     }
 
     private void SyncTransformInspector()
@@ -78,7 +78,63 @@ public partial class MainWindow : Window
         vm.ScaleZ = transform.Scale.Z.ToString("0.###", CultureInfo.InvariantCulture);
     }
 
-    private void RenameObject_Click(object? sender, RoutedEventArgs e)
+
+    private void SyncMeasurementInspector()
+    {
+        if (DataContext is not MainWindowViewModel vm)
+            return;
+
+        var selectedIndex = Viewport.SelectedObjectIndex;
+        var objects = Viewport.SceneObjects;
+        if (selectedIndex < 0 || selectedIndex >= objects.Count)
+        {
+            vm.MeasurementDimensions = "—";
+            vm.MeasurementCenter = "—";
+            vm.MeasurementDiagonal = "—";
+            vm.MeasurementVertexCount = "—";
+            return;
+        }
+
+        try
+        {
+            var measurement = MeasurementService.Measure(objects[selectedIndex]);
+            if (!Enum.TryParse<MeasurementUnit>(vm.SelectedMeasurementUnit, out var unit))
+                unit = MeasurementUnit.Millimeter;
+
+            float Convert(float value) => MeasurementService.Convert(value, MeasurementUnit.Millimeter, unit);
+            var dimensions = measurement.Dimensions;
+            var center = measurement.Center;
+            vm.MeasurementDimensions = $"{Convert(dimensions.X):0.###} × {Convert(dimensions.Y):0.###} × {Convert(dimensions.Z):0.###} {UnitSuffix(unit)}";
+            vm.MeasurementCenter = $"{Convert(center.X):0.###}, {Convert(center.Y):0.###}, {Convert(center.Z):0.###} {UnitSuffix(unit)}";
+            vm.MeasurementDiagonal = $"{Convert(measurement.BoundingBoxDiagonal):0.###} {UnitSuffix(unit)}";
+            vm.MeasurementVertexCount = measurement.VertexCount.ToString("N0", CultureInfo.InvariantCulture);
+        }
+        catch (Exception ex) when (ex is InvalidDataException or ArgumentOutOfRangeException)
+        {
+            vm.MeasurementDimensions = "Unavailable";
+            vm.MeasurementCenter = "Unavailable";
+            vm.MeasurementDiagonal = "Unavailable";
+            vm.MeasurementVertexCount = "Unavailable";
+            vm.ProjectStatus = $"Measurement unavailable: {ex.Message}";
+        }
+    }
+
+    private static string UnitSuffix(MeasurementUnit unit) => unit switch
+    {
+        MeasurementUnit.Millimeter => "mm",
+        MeasurementUnit.Centimeter => "cm",
+        MeasurementUnit.Meter => "m",
+        MeasurementUnit.Inch => "in",
+        MeasurementUnit.Foot => "ft",
+        _ => "units"
+    };
+
+    private void MeasurementUnit_SelectionChanged(object? sender, SelectionChangedEventArgs e)
+    {
+        if (!_refreshingSceneUi)
+            SyncMeasurementInspector();
+    }
+\n    private void RenameObject_Click(object? sender, RoutedEventArgs e)
     {
         if (DataContext is not MainWindowViewModel vm || Viewport.SelectedObjectIndex < 0)
             return;
