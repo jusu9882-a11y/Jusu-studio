@@ -56,6 +56,37 @@ public static class MeasurementService
         return Vector3.Distance(first, second);
     }
 
+    /// <summary>Finds the nearest forward intersection between a ray and a triangle.</summary>
+    public static bool TryIntersectRayTriangle(
+        Vector3 origin, Vector3 direction, Vector3 a, Vector3 b, Vector3 c, out float distance)
+    {
+        distance = 0f;
+        if (!IsFinite(origin) || !IsFinite(direction) || !IsFinite(a) || !IsFinite(b) || !IsFinite(c))
+            return false;
+
+        const float epsilon = 1e-7f;
+        var edge1 = b - a;
+        var edge2 = c - a;
+        var p = Vector3.Cross(direction, edge2);
+        var determinant = Vector3.Dot(edge1, p);
+        if (MathF.Abs(determinant) < epsilon)
+            return false;
+
+        var inverseDeterminant = 1f / determinant;
+        var fromA = origin - a;
+        var u = Vector3.Dot(fromA, p) * inverseDeterminant;
+        if (u < 0f || u > 1f)
+            return false;
+
+        var q = Vector3.Cross(fromA, edge1);
+        var v = Vector3.Dot(direction, q) * inverseDeterminant;
+        if (v < 0f || u + v > 1f)
+            return false;
+
+        distance = Vector3.Dot(edge2, q) * inverseDeterminant;
+        return distance > epsilon && float.IsFinite(distance);
+    }
+
     public static float Convert(float value, MeasurementUnit from, MeasurementUnit to)
     {
         if (!float.IsFinite(value))
