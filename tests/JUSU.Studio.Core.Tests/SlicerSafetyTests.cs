@@ -49,6 +49,20 @@ public sealed class SlicerSafetyTests
     }
 
     [Fact]
+    public void Slice_ConvertsInchSceneCoordinatesToMillimetres()
+    {
+        var item = new SceneObject("Cube", PrimitiveFactory.CreateCube());
+
+        var result = SlicerEngine.Slice(
+            [item], new PrintProfile { BedWidth = 300f, BedDepth = 300f },
+            MeasurementUnit.Inch);
+
+        Assert.Equal(25.4f, result.ModelWidth, 3);
+        Assert.Equal(25.4f, result.ModelDepth, 3);
+        Assert.Equal(25.4f, result.ModelHeight, 3);
+    }
+
+    [Fact]
     public void Slice_RejectsInvalidProfileBeforeProcessingScene()
     {
         var item = new SceneObject("Cube", PrimitiveFactory.CreateCube());
