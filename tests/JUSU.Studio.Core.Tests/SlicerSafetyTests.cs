@@ -1,0 +1,59 @@
+using System.Numerics;
+using JUSU.Studio.Core.Geometry;
+using JUSU.Studio.Core.Scene;
+using JUSU.Studio.Slicer.Slicing;
+using Xunit;
+
+namespace JUSU.Studio.Core.Tests;
+
+public sealed class SlicerSafetyTests
+{
+    [Fact]
+    public void Slice_RejectsModelThatExceedsBuildPlateWidth()
+    {
+        var mesh = new MeshData("Wide",
+        [
+            new Vector3(0, 0, 0),
+            new Vector3(230, 0, 0),
+            new Vector3(0, 10, 0),
+            new Vector3(0, 0, 10),
+            new Vector3(230, 0, 10),
+            new Vector3(0, 10, 10)
+        ]);
+        var item = new SceneObject("Wide", mesh);
+
+        var error = Assert.Throws<InvalidDataException>(() =>
+            SlicerEngine.Slice([item], new PrintProfile { BedWidth = 220f }));
+
+        Assert.Contains("exceeds", error.Message, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void Slice_RejectsModelThatExceedsBuildPlateDepth()
+    {
+        var mesh = new MeshData("Deep",
+        [
+            new Vector3(0, 0, 0),
+            new Vector3(10, 0, 0),
+            new Vector3(0, 10, 0),
+            new Vector3(0, 0, 230),
+            new Vector3(10, 0, 230),
+            new Vector3(0, 10, 230)
+        ]);
+        var item = new SceneObject("Deep", mesh);
+
+        var error = Assert.Throws<InvalidDataException>(() =>
+            SlicerEngine.Slice([item], new PrintProfile { BedDepth = 220f }));
+
+        Assert.Contains("exceeds", error.Message, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void Slice_RejectsInvalidProfileBeforeProcessingScene()
+    {
+        var item = new SceneObject("Cube", PrimitiveFactory.CreateCube());
+
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            SlicerEngine.Slice([item], new PrintProfile { InfillDensity = 1.1f }));
+    }
+}
