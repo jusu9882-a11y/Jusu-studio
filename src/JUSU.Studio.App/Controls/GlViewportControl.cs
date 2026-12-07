@@ -528,6 +528,13 @@ public sealed class GlViewportControl : OpenGlControlBase
             throw new InvalidOperationException("Select at least two objects before creating a group.");
         if (string.IsNullOrWhiteSpace(normalized) || normalized.Length > 80)
             throw new ArgumentException("Group names must contain 1–80 characters.", nameof(name));
+        var selected = _selectedObjectIndices.ToHashSet();
+        var conflictingGroup = _sceneObjects
+            .Where(item => string.Equals(item.GroupName, normalized, StringComparison.OrdinalIgnoreCase))
+            .Select((item, index) => index)
+            .Any(index => !selected.Contains(index));
+        if (conflictingGroup)
+            throw new InvalidOperationException($"A group named '{normalized}' already exists. Choose a different name to avoid merging groups accidentally.");
         SaveUndoState();
         foreach (var index in _selectedObjectIndices)
             _sceneObjects[index].GroupName = normalized;
@@ -544,6 +551,9 @@ public sealed class GlViewportControl : OpenGlControlBase
             throw new ArgumentException("Group names must contain 1–80 characters.", nameof(name));
         var oldName = _sceneObjects[_selectedObjectIndex].GroupName;
         if (string.Equals(oldName, normalized, StringComparison.Ordinal)) return false;
+        if (_sceneObjects.Any(item => !string.Equals(item.GroupName, oldName, StringComparison.Ordinal) &&
+            string.Equals(item.GroupName, normalized, StringComparison.OrdinalIgnoreCase)))
+            throw new InvalidOperationException($"A different group named '{normalized}' already exists. Choose a unique name.");
         SaveUndoState();
         foreach (var item in _sceneObjects.Where(item => string.Equals(item.GroupName, oldName, StringComparison.Ordinal)))
             item.GroupName = normalized;
