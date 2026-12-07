@@ -82,6 +82,43 @@ public sealed class MeshFileServiceTests
         Assert.Equal((ushort)0, BitConverter.ToUInt16(bytes, 132));
     }
 
+
+    [Fact]
+    public async Task ImportAsync_ResolvesNegativeObjIndicesAndTriangulatesQuad()
+    {
+        const string obj = "v 0 0 0\nv 1 0 0\nv 1 1 0\nv 0 1 0\nf -4 -3 -2 -1\n";
+        await using var source = new MemoryStream(Encoding.UTF8.GetBytes(obj));
+
+        var imported = await MeshFileService.ImportAsync(source, "quad.obj");
+
+        var item = Assert.Single(imported);
+        Assert.Equal(6, item.Mesh.Vertices.Count);
+    }
+
+    [Fact]
+    public async Task ImportAsync_RejectsNonFiniteObjCoordinates()
+    {
+        const string obj = "v 0 0 NaN\nv 1 0 0\nv 0 1 0\nf 1 2 3\n";
+        await using var source = new MemoryStream(Encoding.UTF8.GetBytes(obj));
+
+        await Assert.ThrowsAsync<InvalidDataException>(() =>
+            MeshFileService.ImportAsync(source, "nan.obj"));
+    }
+
+    [Fact]
+    public async Task ImportAsync_ImportsExportedBinaryStl()
+    {
+        await using var exported = new MemoryStream();
+        await MeshFileService.ExportStlAsync(exported, [CreateTriangle()]);
+        exported.Position = 0;
+
+        var imported = await MeshFileService.ImportAsync(exported, "roundtrip.stl");
+
+        var item = Assert.Single(imported);
+        Assert.Equal(3, item.Mesh.Vertices.Count);
+        Assert.Equal(Vector3.UnitX, item.Mesh.Vertices[1]);
+    }
+
     private static SceneObject CreateTriangle()
     {
         var mesh = new MeshData("Triangle",
