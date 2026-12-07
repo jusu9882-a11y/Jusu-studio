@@ -100,6 +100,7 @@
                   <TextBox Text="{Binding GroupName, Mode=TwoWay}" Watermark="Group name" />
                   <Button Content="Group Selected Objects" Click="CreateGroup_Click" />
                   <Button Content="Select Group Members" Click="SelectGroupMembers_Click" />
+                  <Button Content="Duplicate Entire Group" Click="DuplicateGroup_Click" />
                   <Button Content="Rename Selected Group" Click="RenameGroup_Click" />
                   <Button Content="Ungroup Selection" Click="Ungroup_Click" />
                   <Grid ColumnDefinitions="*,*" ColumnSpacing="6">
