@@ -80,4 +80,20 @@ public sealed class ConstructionPlaneServiceTests
         Assert.False(ConstructionPlaneService.TryIntersectRay(new Vector3(0, 0, 10), Vector3.UnitZ, plane, out _));
     }
 
+    [Fact]
+    public void SnapPointToPlaneGrid_KeepsPointOnAngledPlane()
+    {
+        var plane = ConstructionPlaneService.Create(Vector3.Zero, Vector3.Normalize(new Vector3(1, 1, 1)));
+        var snapped = ConstructionPlaneService.SnapPointToPlaneGrid(new Vector3(1.2f, 2.1f, 3.4f), plane, 0.5f);
+        Assert.Equal(0f, Vector3.Dot(snapped, plane.Normal), 5);
+    }
+
+    [Fact]
+    public void SnapPointToPlaneGrid_RejectsInvalidIncrement()
+    {
+        var plane = ConstructionPlaneService.Create(Vector3.Zero, Vector3.UnitZ);
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            ConstructionPlaneService.SnapPointToPlaneGrid(Vector3.One, plane, 0f));
+    }
+
 }
