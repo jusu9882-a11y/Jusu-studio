@@ -64,6 +64,9 @@ public partial class MainWindowViewModel : ObservableObject
     [ObservableProperty] private bool gridSnappingEnabled;
     [ObservableProperty] private string selectedGridSnapIncrement = "1";
     public string[] GridSnapIncrements { get; } = ["0.1", "0.25", "0.5", "1", "2", "5", "10"];
+    [ObservableProperty] private string selectedConstructionPlane = "XY";
+    [ObservableProperty] private string constructionPlaneOffset = "0";
+    public string[] ConstructionPlanes { get; } = ["XY", "XZ", "YZ"];
 
     [ObservableProperty] private string positionX = "0";
     [ObservableProperty] private string positionY = "0";
