@@ -16,6 +16,13 @@ public sealed class SceneProjectSerializerTests
     }
 
     [Fact]
+    public void ValidateObjectCollection_RejectsNullCollection()
+    {
+        Assert.Throws<ArgumentNullException>(() =>
+            SceneProjectSerializer.ValidateObjectCollection(null!));
+    }
+
+    [Fact]
     public void ValidateObjectCollection_RejectsNullObject()
     {
         SceneObject[] scene = [null!];
