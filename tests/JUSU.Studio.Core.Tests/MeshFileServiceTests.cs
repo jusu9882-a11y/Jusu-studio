@@ -226,6 +226,60 @@ public sealed class MeshFileServiceTests
         Assert.Equal(0, result.RemovedTriangleCount);
     }
 
+    [Fact]
+    public void MeshTopologyAnalyzer_IdentifiesBoundaryEdgesOnOpenTriangle()
+    {
+        var mesh = new MeshData("Open", [Vector3.Zero, Vector3.UnitX, Vector3.UnitY]);
+        var report = MeshTopologyAnalyzer.Analyze(mesh);
+        Assert.Equal(3, report.UniqueEdgeCount);
+        Assert.Equal(3, report.BoundaryEdgeCount);
+        Assert.Equal(0, report.NonManifoldEdgeCount);
+        Assert.False(report.IsClosedManifold);
+    }
+
+    [Fact]
+    public void MeshTopologyAnalyzer_RecognizesClosedCubeWithWeldedTriangleSoupVertices()
+    {
+        var report = MeshTopologyAnalyzer.Analyze(PrimitiveFactory.CreateCube());
+        Assert.Equal(0, report.BoundaryEdgeCount);
+        Assert.Equal(0, report.NonManifoldEdgeCount);
+        Assert.True(report.IsClosedManifold);
+    }
+
+    [Fact]
+    public void MeshTopologyAnalyzer_IdentifiesEdgesSharedByMoreThanTwoFaces()
+    {
+        var mesh = new MeshData("NonManifold",
+        [
+            Vector3.Zero, Vector3.UnitX, Vector3.UnitY,
+            Vector3.UnitX, Vector3.Zero, new Vector3(0, 0, 1),
+            Vector3.Zero, Vector3.UnitX, new Vector3(0, -1, 0)
+        ]);
+        var report = MeshTopologyAnalyzer.Analyze(mesh);
+        Assert.Equal(1, report.NonManifoldEdgeCount);
+        Assert.False(report.IsClosedManifold);
+    }
+
+    [Fact]
+    public void MeshTopologyAnalyzer_UsesWeldToleranceForSeparateTriangleSoupVertices()
+    {
+        var mesh = new MeshData("Welded",
+        [
+            Vector3.Zero, Vector3.UnitX, Vector3.UnitY,
+            new Vector3(0, 0, 0.0000001f), Vector3.UnitY, Vector3.UnitX
+        ]);
+        var report = MeshTopologyAnalyzer.Analyze(mesh, 1e-5);
+        Assert.Equal(0, report.BoundaryEdgeCount);
+        Assert.True(report.IsClosedManifold);
+    }
+
+    [Fact]
+    public void MeshTopologyAnalyzer_RejectsInvalidWeldTolerance()
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            MeshTopologyAnalyzer.Analyze(CreateTriangle().Mesh, 0));
+    }
+
     private static SceneObject CreateTriangle()
     {
         var mesh = new MeshData("Triangle",
