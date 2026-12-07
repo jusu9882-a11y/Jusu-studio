@@ -42,6 +42,7 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         Viewport.SceneChanged += (_, _) => RefreshObjectSelector();
+        Viewport.DistanceMeasurementChanged += (_, _) => SyncTwoPointMeasurement();
         RefreshObjectSelector();
     }
 
@@ -120,6 +121,48 @@ public partial class MainWindow : Window
         }
     }
 
+    private void SyncTwoPointMeasurement()
+    {
+        if (DataContext is not MainWindowViewModel vm) return;
+        var points = Viewport.DistanceMeasurementPoints;
+        if (!Viewport.IsDistanceMeasureMode)
+        {
+            vm.PointMeasurementStatus = "Start measuring, then click two mesh vertices."; 
+            vm.PointToPointDistance = "No points selected";
+            return;
+        }
+        if (points.Count == 0)
+        {
+            vm.PointMeasurementStatus = "Select the first mesh vertex.";
+            vm.PointToPointDistance = "Waiting for point 1";
+            return;
+        }
+        if (points.Count == 1)
+        {
+            vm.PointMeasurementStatus = "Point 1 captured. Select the second mesh vertex.";
+            vm.PointToPointDistance = "Waiting for point 2";
+            return;
+        }
+        if (!Enum.TryParse<MeasurementUnit>(vm.SelectedMeasurementUnit, out var unit))
+            unit = MeasurementUnit.Millimeter;
+        var distance = MeasurementService.Distance(points[0], points[1]);
+        var converted = MeasurementService.Convert(distance, MeasurementUnit.Millimeter, unit);
+        vm.PointMeasurementStatus = "Two vertices selected. Click again to begin a new measurement.";
+        vm.PointToPointDistance = $"{converted:0.###} {UnitSuffix(unit)}";
+    }
+
+    private void MeasureTwoPoints_Click(object? sender, RoutedEventArgs e)
+    {
+        var enable = !Viewport.IsDistanceMeasureMode;
+        Viewport.SetDistanceMeasureMode(enable);
+        MeasureTwoPointsButton.Content = enable ? "Stop Measuring" : "Measure Two Points";
+        SyncTwoPointMeasurement();
+        if (DataContext is MainWindowViewModel vm)
+            vm.ProjectStatus = enable
+                ? "Distance measurement active: click two visible mesh vertices."
+                : "Distance measurement stopped."; 
+    }
+
     private static string UnitSuffix(MeasurementUnit unit) => unit switch
     {
         MeasurementUnit.Millimeter => "mm",
@@ -133,7 +176,10 @@ public partial class MainWindow : Window
     private void MeasurementUnit_SelectionChanged(object? sender, SelectionChangedEventArgs e)
     {
         if (!_refreshingSceneUi)
+        {
             SyncMeasurementInspector();
+            SyncTwoPointMeasurement();
+        }
     }
 
     private void RenameObject_Click(object? sender, RoutedEventArgs e)
