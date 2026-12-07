@@ -138,7 +138,9 @@
                   <Button Content="Apply Transform to Group" Click="ApplyGroupTransform_Click" />
                   <Separator Margin="0,6" />
                   <TextBlock Text="MEASUREMENTS" Foreground="#AAB3C5" FontSize="11" FontWeight="Bold" />
-                  <TextBlock Text="Display unit (scene coordinates assumed mm)" Foreground="#929DB2" FontSize="10" TextWrapping="Wrap" />
+                  <TextBlock Text="Project scene unit (changing this converts the model without changing its physical size)" Foreground="#929DB2" FontSize="10" TextWrapping="Wrap" />
+                  <ComboBox ItemsSource="{Binding MeasurementUnits}" SelectedItem="{Binding SelectedSceneUnit, Mode=TwoWay}" SelectionChanged="SceneUnit_SelectionChanged" />
+                  <TextBlock Text="Measurement display unit" Foreground="#929DB2" FontSize="10" TextWrapping="Wrap" />
                   <ComboBox ItemsSource="{Binding MeasurementUnits}"
                             SelectedItem="{Binding SelectedMeasurementUnit, Mode=TwoWay}"
                             SelectionChanged="MeasurementUnit_SelectionChanged" />
