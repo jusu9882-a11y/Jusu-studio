@@ -282,7 +282,14 @@ public partial class MainWindow : Window
             }
             Viewport.ImportMeshes(importedItems);
             RefreshObjectSelector();
-            if (DataContext is MainWindowViewModel vm) vm.ProjectStatus = files.Count == 0 ? vm.ProjectStatus : $"Imported {files.Count} mesh file(s)";
+            if (DataContext is MainWindowViewModel vm)
+            {
+                var warnings = GetMeshQualityWarnings(importedItems);
+                vm.ProjectStatus = files.Count == 0 ? vm.ProjectStatus :
+                    warnings.Count == 0
+                        ? $"Imported {files.Count} mesh file(s) · geometry checks passed"
+                        : $"Imported {files.Count} mesh file(s) · {warnings.Count} mesh quality warning(s): {string.Join("; ", warnings.Take(2))}";
+            }
         }
         catch (Exception ex)
         {
@@ -301,6 +308,13 @@ public partial class MainWindow : Window
         if (!vm.TryCreatePrintProfile(out var profile, out var validationError))
         {
             vm.ProjectStatus = $"Invalid print profile: {validationError}";
+            return;
+        }
+
+        var warnings = GetMeshQualityWarnings(Viewport.SceneObjects);
+        if (warnings.Count > 0)
+        {
+            vm.ProjectStatus = FormatMeshQualityBlock(warnings);
             return;
         }
 
@@ -327,6 +341,13 @@ public partial class MainWindow : Window
             return;
         }
 
+        var warnings = GetMeshQualityWarnings(Viewport.SceneObjects);
+        if (warnings.Count > 0)
+        {
+            vm.ProjectStatus = FormatMeshQualityBlock(warnings);
+            return;
+        }
+
         try
         {
             var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
@@ -344,6 +365,25 @@ public partial class MainWindow : Window
         {
             vm.ProjectStatus = $"Slicing failed: {ex.Message}";
         }
+    }
+
+    private static List<string> GetMeshQualityWarnings(IEnumerable<SceneObject> objects)
+    {
+        var warnings = new List<string>();
+        foreach (var item in objects)
+        {
+            var report = MeshQualityAnalyzer.Analyze(item.Mesh);
+            if (!report.IsValid)
+                warnings.Add($"{item.Name}: {report.DegenerateTriangleCount} degenerate triangle(s), {report.NonFiniteVertexCount} non-finite coordinate(s)");
+        }
+        return warnings;
+    }
+
+    private static string FormatMeshQualityBlock(IReadOnlyList<string> warnings)
+    {
+        var details = string.Join("; ", warnings.Take(3));
+        var remaining = warnings.Count > 3 ? $" · and {warnings.Count - 3} more" : "";
+        return $"Slicing blocked: fix mesh quality warnings first · {details}{remaining}";
     }
 
     private async Task ExportGlbAsync()
