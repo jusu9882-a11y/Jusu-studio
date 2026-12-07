@@ -313,7 +313,7 @@ public sealed class GlViewportControl : OpenGlControlBase
             var delta = (float)((current.X - _gizmoStartPointer.X) * _gizmoScreenDirection.X
                               + (current.Y - _gizmoStartPointer.Y) * _gizmoScreenDirection.Y)
                         * _gizmoWorldPerPixel;
-            ApplyGizmoDrag(delta);
+            ApplyGizmoDrag(delta, current);
             return;
         }
         if (Math.Abs(current.X - _pointerDown.X) + Math.Abs(current.Y - _pointerDown.Y) > 5)
@@ -917,7 +917,7 @@ public sealed class GlViewportControl : OpenGlControlBase
         _gizmoStartTransforms = targets.ToDictionary(pair => pair.index, pair => pair.item.Transform);
     }
 
-    private void ApplyGizmoDrag(float delta)
+    private void ApplyGizmoDrag(float delta, Point current)
     {
         if (!HasSelection || _gizmoStartTransforms.Count == 0) return;
         var axis = AxisVector(_gizmoAxis);
@@ -962,8 +962,8 @@ public sealed class GlViewportControl : OpenGlControlBase
         else if (_gizmoMode == "Rotate")
         {
             var angle = MathF.Atan2(
-                (float)(_lastPointer.Y - ProjectToScreen(anchorPosition).Y),
-                (float)(_lastPointer.X - ProjectToScreen(anchorPosition).X));
+                (float)(current.Y - ProjectToScreen(anchorPosition).Y),
+                (float)(current.X - ProjectToScreen(anchorPosition).X));
             var degrees = (angle - _gizmoStartAngle) * (180f / MathF.PI);
             var rotationDelta = _gizmoAxis switch
             {
