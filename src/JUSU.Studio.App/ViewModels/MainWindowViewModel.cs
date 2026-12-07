@@ -1,6 +1,6 @@
 using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
-using JUSU.Studio.Slicer.Slicing;
+using JUSU.Studio.Slicer.Slicing;\nusing JUSU.Studio.Core.Geometry;
 
 namespace JUSU.Studio.App.ViewModels;
 
@@ -48,6 +48,14 @@ public partial class MainWindowViewModel : ObservableObject
     private string bedTemperature = "60";
 
     [ObservableProperty] private string selectedObjectName = "";
+
+    [ObservableProperty] private string selectedMeasurementUnit = nameof(MeasurementUnit.Millimeter);
+    [ObservableProperty] private string measurementDimensions = "—";
+    [ObservableProperty] private string measurementCenter = "—";
+    [ObservableProperty] private string measurementDiagonal = "—";
+    [ObservableProperty] private string measurementVertexCount = "—";
+
+    public string[] MeasurementUnits { get; } = Enum.GetNames<MeasurementUnit>();
     [ObservableProperty] private string groupName = "Group 1";
 
     [ObservableProperty] private string positionX = "0";
