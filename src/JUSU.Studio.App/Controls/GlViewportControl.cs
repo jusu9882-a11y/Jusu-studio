@@ -122,6 +122,7 @@ public sealed class GlViewportControl : OpenGlControlBase
     private float _gizmoWorldPerPixel;
     private Point _gizmoStartPointer;
     private Vector3 _gizmoStartPosition;
+    private Dictionary<int, SceneTransform> _gizmoStartTransforms = [];
     private readonly OrbitCamera _camera = new();
 
     private sealed record ObjectState(string Name, string? GroupName, bool IsHidden, bool IsLocked, MeshData Mesh, SceneTransform Transform);
@@ -312,33 +313,7 @@ public sealed class GlViewportControl : OpenGlControlBase
             var delta = (float)((current.X - _gizmoStartPointer.X) * _gizmoScreenDirection.X
                               + (current.Y - _gizmoStartPointer.Y) * _gizmoScreenDirection.Y)
                         * _gizmoWorldPerPixel;
-            var axis = AxisVector(_gizmoAxis);
-            var item = _sceneObjects[_selectedObjectIndex];
-            if (_gizmoMode == "Scale")
-            {
-                var scale = _gizmoStartTransform.Scale;
-                var component = Math.Clamp(_gizmoAxis switch { 0 => scale.X + delta, 1 => scale.Y + delta, _ => scale.Z + delta }, 0.05f, 20f);
-                item.Transform = _gizmoStartTransform with
-                {
-                    Scale = _gizmoAxis switch { 0 => new Vector3(component, scale.Y, scale.Z), 1 => new Vector3(scale.X, component, scale.Z), _ => new Vector3(scale.X, scale.Y, component) }
-                };
-            }
-            else if (_gizmoMode == "Rotate")
-            {
-                var angle = MathF.Atan2((float)(current.Y - ProjectToScreen(_gizmoStartTransform.Position).Y),
-                                        (float)(current.X - ProjectToScreen(_gizmoStartTransform.Position).X));
-                var degrees = (angle - _gizmoStartAngle) * (180f / MathF.PI);
-                item.Transform = _gizmoStartTransform with
-                {
-                    RotationDegrees = _gizmoStartTransform.RotationDegrees + (_gizmoAxis switch
-                    { 0 => new Vector3(degrees, 0, 0), 1 => new Vector3(0, degrees, 0), _ => new Vector3(0, 0, degrees) })
-                };
-            }
-            else
-            {
-                item.Transform = _gizmoStartTransform with { Position = _gizmoStartPosition + axis * delta };
-            }
-            RebuildSceneMesh();
+            ApplyGizmoDrag(delta);
             return;
         }
         if (Math.Abs(current.X - _pointerDown.X) + Math.Abs(current.Y - _pointerDown.Y) > 5)
@@ -929,9 +904,96 @@ public sealed class GlViewportControl : OpenGlControlBase
         RebuildSceneMesh();
     }
 
+    private void CaptureGizmoStartTransforms(SceneTransform selectedTransform, Vector3 origin)
+    {
+        SaveUndoState();
+        _gizmoStartTransform = selectedTransform;
+        _gizmoStartPosition = origin;
+        var groupName = SelectedGroupName;
+        var targets = string.IsNullOrWhiteSpace(groupName)
+            ? _sceneObjects.Select((item, index) => (item, index)).Where(pair => pair.index == _selectedObjectIndex)
+            : _sceneObjects.Select((item, index) => (item, index))
+                .Where(pair => string.Equals(pair.item.GroupName, groupName, StringComparison.Ordinal));
+        _gizmoStartTransforms = targets.ToDictionary(pair => pair.index, pair => pair.item.Transform);
+    }
+
+    private void ApplyGizmoDrag(float delta)
+    {
+        if (!HasSelection || _gizmoStartTransforms.Count == 0) return;
+        var axis = AxisVector(_gizmoAxis);
+        var anchor = _gizmoStartTransform;
+        var anchorPosition = anchor.Position;
+
+        if (_gizmoMode == "Move")
+        {
+            var movement = axis * delta;
+            foreach (var (index, start) in _gizmoStartTransforms)
+                _sceneObjects[index].Transform = start with { Position = start.Position + movement };
+        }
+        else if (_gizmoMode == "Scale")
+        {
+            var component = Math.Clamp(_gizmoAxis switch
+            {
+                0 => anchor.Scale.X + delta,
+                1 => anchor.Scale.Y + delta,
+                _ => anchor.Scale.Z + delta
+            }, 0.05f, 20f);
+            var desiredScale = _gizmoAxis switch
+            {
+                0 => new Vector3(component, anchor.Scale.Y, anchor.Scale.Z),
+                1 => new Vector3(anchor.Scale.X, component, anchor.Scale.Z),
+                _ => new Vector3(anchor.Scale.X, anchor.Scale.Y, component)
+            };
+            var ratio = desiredScale / anchor.Scale;
+            foreach (var (index, start) in _gizmoStartTransforms)
+            {
+                var nextScale = start.Scale * ratio;
+                if (nextScale.X < 0.05f || nextScale.Y < 0.05f || nextScale.Z < 0.05f ||
+                    nextScale.X > 20f || nextScale.Y > 20f || nextScale.Z > 20f)
+                    continue;
+                var relative = start.Position - anchorPosition;
+                _sceneObjects[index].Transform = start with
+                {
+                    Position = anchorPosition + relative * ratio,
+                    Scale = nextScale
+                };
+            }
+        }
+        else if (_gizmoMode == "Rotate")
+        {
+            var angle = MathF.Atan2(
+                (float)(_lastPointer.Y - ProjectToScreen(anchorPosition).Y),
+                (float)(_lastPointer.X - ProjectToScreen(anchorPosition).X));
+            var degrees = (angle - _gizmoStartAngle) * (180f / MathF.PI);
+            var rotationDelta = _gizmoAxis switch
+            {
+                0 => new Vector3(degrees, 0, 0),
+                1 => new Vector3(0, degrees, 0),
+                _ => new Vector3(0, 0, degrees)
+            };
+            var radians = rotationDelta * (MathF.PI / 180f);
+            var rotation = Quaternion.CreateFromYawPitchRoll(radians.Y, radians.X, radians.Z);
+            foreach (var (index, start) in _gizmoStartTransforms)
+            {
+                var relative = start.Position - anchorPosition;
+                _sceneObjects[index].Transform = start with
+                {
+                    Position = anchorPosition + Vector3.Transform(relative, rotation),
+                    RotationDegrees = start.RotationDegrees + rotationDelta
+                };
+            }
+        }
+
+        RebuildSceneMesh();
+    }
+
     private int TryBeginGizmoDrag(Point pointer)
     {
         if (!HasSelection || _sceneObjects[_selectedObjectIndex].IsLocked) return -1;
+        var selectedGroupName = SelectedGroupName;
+        if (!string.IsNullOrWhiteSpace(selectedGroupName) &&
+            _sceneObjects.Where(item => string.Equals(item.GroupName, selectedGroupName, StringComparison.Ordinal)).Any(item => item.IsLocked))
+            return -1;
         var selectedTransform = _sceneObjects[_selectedObjectIndex].Transform;
         var origin = selectedTransform.Position;
         var projectedOrigin = ProjectToScreen(origin);
@@ -942,11 +1004,8 @@ public sealed class GlViewportControl : OpenGlControlBase
             var radius = Math.Sqrt(dx * dx + dy * dy);
             if (radius < 43 || radius > 70) return -1;
             var screenAxis = Math.Abs(dx) > Math.Abs(dy) ? (dy >= 0 ? 2 : 0) : 1;
-            SaveUndoState();
+            CaptureGizmoStartTransforms(selectedTransform, origin);
             _gizmoStartPointer = pointer;
-            _gizmoStartPosition = origin;
-            _gizmoStartTransform = selectedTransform;
-            _gizmoStartTransform = selectedTransform;
             _gizmoStartAngle = MathF.Atan2((float)dy, (float)dx);
             _gizmoAxis = screenAxis;
             return screenAxis;
@@ -977,9 +1036,8 @@ public sealed class GlViewportControl : OpenGlControlBase
 
         if (bestAxis >= 0)
         {
-            SaveUndoState();
+            CaptureGizmoStartTransforms(selectedTransform, origin);
             _gizmoStartPointer = pointer;
-            _gizmoStartPosition = origin;
         }
         return bestAxis;
     }
