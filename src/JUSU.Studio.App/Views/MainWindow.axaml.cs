@@ -41,6 +41,8 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        GridSnapCheckBox.Click += GridSnap_Changed;
+        GridSnapIncrementSelector.SelectionChanged += GridSnapIncrement_SelectionChanged;
         Viewport.SceneChanged += (_, _) => RefreshObjectSelector();
         Viewport.DistanceMeasurementChanged += (_, _) => SyncTwoPointMeasurement();
         RefreshObjectSelector();
