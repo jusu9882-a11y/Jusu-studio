@@ -103,7 +103,7 @@ public partial class MainWindow : Window
             if (!Enum.TryParse<MeasurementUnit>(vm.SelectedMeasurementUnit, out var unit))
                 unit = MeasurementUnit.Millimeter;
 
-            float Convert(float value) => MeasurementService.Convert(value, MeasurementUnit.Millimeter, unit);
+            float Convert(float value) => MeasurementService.Convert(value, Viewport.SceneUnit, unit);
             var dimensions = measurement.Dimensions;
             var center = measurement.Center;
             vm.MeasurementDimensions = $"{Convert(dimensions.X):0.###} × {Convert(dimensions.Y):0.###} × {Convert(dimensions.Z):0.###} {UnitSuffix(unit)}";
@@ -146,7 +146,7 @@ public partial class MainWindow : Window
         if (!Enum.TryParse<MeasurementUnit>(vm.SelectedMeasurementUnit, out var unit))
             unit = MeasurementUnit.Millimeter;
         var distance = MeasurementService.Distance(points[0], points[1]);
-        var converted = MeasurementService.Convert(distance, MeasurementUnit.Millimeter, unit);
+        var converted = MeasurementService.Convert(distance, Viewport.SceneUnit, unit);
         vm.PointMeasurementStatus = "Two vertices selected. Click again to begin a new measurement.";
         vm.PointToPointDistance = $"{converted:0.###} {UnitSuffix(unit)}";
     }
@@ -172,6 +172,24 @@ public partial class MainWindow : Window
         MeasurementUnit.Foot => "ft",
         _ => "units"
     };
+
+    private void SceneUnit_SelectionChanged(object? sender, SelectionChangedEventArgs e)
+    {
+        if (_refreshingSceneUi || DataContext is not MainWindowViewModel vm) return;
+        if (!Enum.TryParse<MeasurementUnit>(vm.SelectedSceneUnit, out var unit)) return;
+        try
+        {
+            Viewport.ChangeSceneUnit(unit);
+            SyncMeasurementInspector();
+            SyncTwoPointMeasurement();
+            vm.ProjectStatus = $"Scene converted to {unit}; physical model dimensions preserved.";
+        }
+        catch (Exception ex)
+        {
+            vm.ProjectStatus = $"Could not change scene unit: {ex.Message}";
+            vm.SelectedSceneUnit = Viewport.SceneUnit.ToString();
+        }
+    }
 
     private void MeasurementUnit_SelectionChanged(object? sender, SelectionChangedEventArgs e)
     {
@@ -567,6 +585,8 @@ public partial class MainWindow : Window
             if (files.Count == 0) return;
             await using var stream = await files[0].OpenReadAsync();
             await Viewport.LoadProjectAsync(stream);
+            if (DataContext is MainWindowViewModel loadedVm)
+                loadedVm.SelectedSceneUnit = Viewport.SceneUnit.ToString();
             RefreshObjectSelector();
             if (DataContext is MainWindowViewModel vm) vm.ProjectStatus = $"Opened: {files[0].Name}";
         }
