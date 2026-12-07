@@ -6,11 +6,12 @@ using JUSU.Studio.Core.Geometry;
 namespace JUSU.Studio.Core.Scene;
 
 /// <summary>Versioned JSON persistence for native .jusu scene projects.</summary>
-public sealed record SceneProjectData(IReadOnlyList<SceneObject> Objects, MeasurementUnit SceneUnit);
+public sealed record SceneProjectData(IReadOnlyList<SceneObject> Objects, MeasurementUnit SceneUnit, IReadOnlyList<ConstructionWorkPlane> WorkPlanes, string? ActiveWorkPlaneId);
 
 public static class SceneProjectSerializer
 {
-    private const int CurrentFormatVersion = 3;
+    private const int CurrentFormatVersion = 4;
+    private const int MaximumWorkPlanes = 64;
     private const int MaximumObjects = 1000;
     private const int MaximumVertexCountPerObject = 2_000_000;
     private const long MaximumTotalVertexCount = 5_000_000;
@@ -28,20 +29,37 @@ public static class SceneProjectSerializer
         CancellationToken cancellationToken = default)
         => await SaveAsync(destination, objects, MeasurementUnit.Millimeter, cancellationToken);
 
+    public static Task SaveAsync(
+        Stream destination,
+        IReadOnlyList<SceneObject> objects,
+        MeasurementUnit sceneUnit,
+        CancellationToken cancellationToken = default)
+        => SaveAsync(destination, objects, sceneUnit, Array.Empty<ConstructionWorkPlane>(), null, cancellationToken);
+
     public static async Task SaveAsync(
         Stream destination,
         IReadOnlyList<SceneObject> objects,
         MeasurementUnit sceneUnit,
+        IReadOnlyList<ConstructionWorkPlane> workPlanes,
+        string? activeWorkPlaneId,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(destination);
         if (!Enum.IsDefined(sceneUnit)) throw new ArgumentOutOfRangeException(nameof(sceneUnit));
         ArgumentNullException.ThrowIfNull(objects);
+        ArgumentNullException.ThrowIfNull(workPlanes);
         ValidateObjectCollection(objects);
+        ValidateWorkPlanes(workPlanes, activeWorkPlaneId);
         var document = new ProjectDocument
         {
             FormatVersion = CurrentFormatVersion,
             SceneUnit = sceneUnit,
+            ActiveWorkPlaneId = activeWorkPlaneId,
+            WorkPlanes = workPlanes.Select(item => new ProjectWorkPlane
+            {
+                Id = item.Id, Name = item.Name, Origin = ToArray(item.Origin),
+                Normal = ToArray(item.Normal), IsVisible = item.IsVisible
+            }).ToList(),
             Objects = objects.Select(item => new ProjectObject
             {
                 Name = item.Name,
@@ -73,7 +91,7 @@ public static class SceneProjectSerializer
             source, JsonOptions, cancellationToken)
             ?? throw new InvalidDataException("The project file is empty or invalid.");
 
-        if (document.FormatVersion is not (1 or 2 or CurrentFormatVersion))
+        if (document.FormatVersion is not (1 or 2 or 3 or CurrentFormatVersion))
             throw new InvalidDataException($"Unsupported JUSU project format version: {document.FormatVersion}.");
         if (document.Objects is null || document.Objects.Count > MaximumObjects)
             throw new InvalidDataException("The project contains an invalid number of scene objects.");
@@ -121,7 +139,43 @@ public static class SceneProjectSerializer
                 }
             });
         }
-        return new SceneProjectData(result, sceneUnit);
+        var workPlanes = document.FormatVersion < 4
+            ? new List<ConstructionWorkPlane>()
+            : (document.WorkPlanes ?? throw new InvalidDataException("The project work-plane collection is missing."))
+                .Select(item =>
+                {
+                    if (item is null) throw new InvalidDataException("The project contains an invalid work plane.");
+                    try
+                    {
+                        return new ConstructionWorkPlane(item.Id, item.Name,
+                            FromArray(item.Origin, "work-plane origin"),
+                            FromArray(item.Normal, "work-plane normal"), item.IsVisible).Validate();
+                    }
+                    catch (ArgumentException ex)
+                    {
+                        throw new InvalidDataException($"The project contains an invalid work plane: {ex.Message}", ex);
+                    }
+                }).ToList();
+        try { ValidateWorkPlanes(workPlanes, document.FormatVersion < 4 ? null : document.ActiveWorkPlaneId); }
+        catch (ArgumentException ex) { throw new InvalidDataException(ex.Message, ex); }
+        return new SceneProjectData(result, sceneUnit, workPlanes,
+            document.FormatVersion < 4 ? null : document.ActiveWorkPlaneId);
+    }
+
+    public static void ValidateWorkPlanes(IReadOnlyList<ConstructionWorkPlane> workPlanes, string? activeWorkPlaneId)
+    {
+        ArgumentNullException.ThrowIfNull(workPlanes);
+        if (workPlanes.Count > MaximumWorkPlanes)
+            throw new ArgumentException($"A project can contain at most {MaximumWorkPlanes} work planes.", nameof(workPlanes));
+        var ids = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var item in workPlanes)
+        {
+            if (item is null) throw new ArgumentException("A work plane cannot be null.", nameof(workPlanes));
+            item.Validate();
+            if (!ids.Add(item.Id)) throw new ArgumentException("Work-plane identifiers must be unique.", nameof(workPlanes));
+        }
+        if (activeWorkPlaneId is not null && !ids.Contains(activeWorkPlaneId))
+            throw new ArgumentException("The active work plane must refer to a saved work plane.", nameof(activeWorkPlaneId));
     }
 
     public static void ValidateObjectCollection(IReadOnlyList<SceneObject> objects)
@@ -167,7 +221,18 @@ public static class SceneProjectSerializer
     {
         public int FormatVersion { get; set; }
         public MeasurementUnit SceneUnit { get; set; } = MeasurementUnit.Millimeter;
+        public List<ProjectWorkPlane>? WorkPlanes { get; set; } = [];
+        public string? ActiveWorkPlaneId { get; set; }
         public List<ProjectObject>? Objects { get; set; }
+    }
+
+    private sealed class ProjectWorkPlane
+    {
+        public string Id { get; set; } = string.Empty;
+        public string Name { get; set; } = string.Empty;
+        public float[]? Origin { get; set; }
+        public float[]? Normal { get; set; }
+        public bool IsVisible { get; set; } = true;
     }
 
     private sealed class ProjectObject
