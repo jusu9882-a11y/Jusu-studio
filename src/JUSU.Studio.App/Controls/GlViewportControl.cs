@@ -914,6 +914,33 @@ public sealed class GlViewportControl : OpenGlControlBase
         }
     }
 
+    public string InspectSelectedTopology()
+    {
+        if (!HasSelection) return "Select one or more objects to inspect topology.";
+        var targets = GetGizmoTargetIndices();
+        if (targets.Length == 0) return "There are no valid objects selected.";
+
+        var reports = targets.Select(index =>
+        {
+            var item = _sceneObjects[index];
+            return (item.Name, Report: MeshTopologyAnalyzer.Analyze(item.Mesh));
+        }).ToArray();
+
+        var open = reports.Where(item => item.Report.BoundaryEdgeCount > 0).ToArray();
+        var nonManifold = reports.Where(item => item.Report.NonManifoldEdgeCount > 0).ToArray();
+        var invalid = reports.Where(item => item.Report.IgnoredInvalidTriangleCount > 0).ToArray();
+        if (open.Length == 0 && nonManifold.Length == 0 && invalid.Length == 0)
+            return $"Topology inspection: {reports.Length} mesh(es) have closed edge incidence. Face orientation and self-intersections are not checked.";
+
+        var details = reports.Where(item => !item.Report.IsClosedManifold)
+            .Take(3)
+            .Select(item => $"{item.Name}: {item.Report.BoundaryEdgeCount} open edge(s), {item.Report.NonManifoldEdgeCount} non-manifold edge(s), {item.Report.IgnoredInvalidTriangleCount} invalid triangle(s)");
+        var remaining = reports.Count(item => !item.Report.IsClosedManifold) > 3
+            ? $" · and {reports.Count(item => !item.Report.IsClosedManifold) - 3} more"
+            : "";
+        return $"Topology warnings · {string.Join("; ", details)}{remaining}";
+    }
+
     public string RepairSelectedMeshes()
     {
         if (!HasSelection) return "Select one or more objects to repair.";
