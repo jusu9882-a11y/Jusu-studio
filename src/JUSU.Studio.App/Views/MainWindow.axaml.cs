@@ -199,6 +199,39 @@ public partial class MainWindow : Window
         }
     }
 
+    private void AlignSelectionToPlane_Click(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is not MainWindowViewModel vm) return;
+        if (!Enum.TryParse<ConstructionPlane>(vm.SelectedConstructionPlane, out var plane))
+        {
+            vm.ProjectStatus = "Choose a valid construction plane.";
+            return;
+        }
+        if (!float.TryParse(vm.ConstructionPlaneOffset, NumberStyles.Float, CultureInfo.InvariantCulture, out var offset) || !float.IsFinite(offset))
+        {
+            vm.ProjectStatus = "Plane offset must be a finite number.";
+            return;
+        }
+        if (Viewport.SelectionCount == 0)
+        {
+            vm.ProjectStatus = "Select one or more objects before aligning to a construction plane.";
+            return;
+        }
+        try
+        {
+            if (!Viewport.AlignSelectionToConstructionPlane(plane, offset))
+            {
+                vm.ProjectStatus = "Alignment blocked: selection contains a locked object.";
+                return;
+            }
+            vm.ProjectStatus = $"Selection origins aligned to {plane} plane at {offset:0.###} {UnitSuffix(Viewport.SceneUnit)}.";
+        }
+        catch (Exception ex)
+        {
+            vm.ProjectStatus = $"Could not align selection: {ex.Message}";
+        }
+    }
+
     private void GridSnap_Changed(object? sender, RoutedEventArgs e)
     {
         if (_refreshingSceneUi || DataContext is not MainWindowViewModel vm) return;
