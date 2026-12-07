@@ -777,11 +777,13 @@ public sealed class GlViewportControl : OpenGlControlBase
         RebuildSceneMesh();
     }
 
-    public void DeleteSelected()
+    public string DeleteSelected()
     {
-        if (!HasSelection) return;
+        if (!HasSelection) return "Select one or more objects to delete.";
         var targets = GetGizmoTargetIndices();
-        if (targets.Length == 0 || targets.Any(index => _sceneObjects[index].IsLocked)) return;
+        if (targets.Length == 0) return "There are no valid objects selected.";
+        if (targets.Any(index => _sceneObjects[index].IsLocked))
+            return "Deletion blocked: unlock every selected object and every member of its group first.";
 
         SaveUndoState();
         foreach (var index in targets.OrderByDescending(index => index))
@@ -790,15 +792,19 @@ public sealed class GlViewportControl : OpenGlControlBase
         _selectedObjectIndices.Clear();
         if (_selectedObjectIndex >= 0) _selectedObjectIndices.Add(_selectedObjectIndex);
         RebuildSceneMesh();
+        return $"Deleted {targets.Length} object(s).";
     }
 
-    public void DuplicateSelected()
+    public string DuplicateSelected()
     {
-        if (!HasSelection) return;
+        if (!HasSelection) return "Select one or more objects to duplicate.";
 
         var targets = GetGizmoTargetIndices();
-        if (targets.Length == 0 || targets.Any(index => _sceneObjects[index].IsLocked)) return;
-        if (_sceneObjects.Count + targets.Length > 1000) return;
+        if (targets.Length == 0) return "There are no valid objects selected.";
+        if (targets.Any(index => _sceneObjects[index].IsLocked))
+            return "Duplication blocked: unlock every selected object and every member of its group first.";
+        if (_sceneObjects.Count + targets.Length > 1000)
+            return "Duplication blocked: a scene can contain at most 1,000 objects.";
 
         var groupCopies = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (var groupName in targets.Select(index => _sceneObjects[index].GroupName)
@@ -832,6 +838,7 @@ public sealed class GlViewportControl : OpenGlControlBase
             _selectedObjectIndices.Add(index);
         _selectedObjectIndex = firstDuplicateIndex;
         RebuildSceneMesh();
+        return $"Duplicated {targets.Length} object(s), preserving group membership.";
     }
 
     public bool DuplicateSelectedGroup(string groupName)
