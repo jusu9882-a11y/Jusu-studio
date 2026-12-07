@@ -6,12 +6,19 @@ using JUSU.Studio.Core.Scene;
 namespace JUSU.Studio.Slicer.Slicing;
 
 /// <summary>Basic FDM print profile. The first engine supports one perimeter and rectilinear infill.</summary>
+public enum InfillPattern
+{
+    Lines,
+    Grid
+}
+
 public sealed record PrintProfile
 {
     public float LayerHeight { get; init; } = 0.2f;
     public float NozzleDiameter { get; init; } = 0.4f;
     public float FilamentDiameter { get; init; } = 1.75f;
     public float InfillDensity { get; init; } = 0.15f;
+    public InfillPattern InfillPattern { get; init; } = InfillPattern.Lines;
     public float PrintSpeed { get; init; } = 45f;
     public float TravelSpeed { get; init; } = 150f;
     public float BedWidth { get; init; } = 220f;
@@ -29,6 +36,8 @@ public sealed record PrintProfile
             throw new ArgumentOutOfRangeException(nameof(FilamentDiameter));
         if (!float.IsFinite(InfillDensity) || InfillDensity < 0f || InfillDensity > 1f)
             throw new ArgumentOutOfRangeException(nameof(InfillDensity));
+        if (!Enum.IsDefined(InfillPattern))
+            throw new ArgumentOutOfRangeException(nameof(InfillPattern));
         if (!float.IsFinite(PrintSpeed) || PrintSpeed < 1f || PrintSpeed > 300f)
             throw new ArgumentOutOfRangeException(nameof(PrintSpeed));
         if (!float.IsFinite(TravelSpeed) || TravelSpeed < 1f || TravelSpeed > 500f)
@@ -150,7 +159,13 @@ public static class SlicerEngine
 
             if (profile.InfillDensity > 0)
             {
-                var infill = BuildInfill(contours, infillSpacing, layerIndex % 2 == 0 ? MathF.PI / 4f : -MathF.PI / 4f);
+                var layerAngle = layerIndex % 2 == 0 ? MathF.PI / 4f : -MathF.PI / 4f;
+                var infillSpacingForPattern = profile.InfillPattern == InfillPattern.Grid
+                    ? infillSpacing * 2f
+                    : infillSpacing;
+                var infill = BuildInfill(contours, infillSpacingForPattern, layerAngle);
+                if (profile.InfillPattern == InfillPattern.Grid)
+                    infill.AddRange(BuildInfill(contours, infillSpacingForPattern, layerAngle + MathF.PI / 2f));
                 foreach (var line in infill)
                 {
                     paths.Add(new SlicePath(line, false, true));
