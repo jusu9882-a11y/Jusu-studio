@@ -137,6 +137,20 @@
                   <Button Content="Apply Transform to Object" Click="ApplyTransform_Click" />
                   <Button Content="Apply Transform to Group" Click="ApplyGroupTransform_Click" />
                   <Separator Margin="0,6" />
+                  <TextBlock Text="MEASUREMENTS" Foreground="#AAB3C5" FontSize="11" FontWeight="Bold" />
+                  <TextBlock Text="Display unit (scene coordinates assumed mm)" Foreground="#929DB2" FontSize="10" TextWrapping="Wrap" />
+                  <ComboBox ItemsSource="{Binding MeasurementUnits}"
+                            SelectedItem="{Binding SelectedMeasurementUnit, Mode=TwoWay}"
+                            SelectionChanged="MeasurementUnit_SelectionChanged" />
+                  <TextBlock Text="Bounding dimensions · X × Y × Z" Foreground="#929DB2" FontSize="10" />
+                  <TextBlock Text="{Binding MeasurementDimensions}" Foreground="#D5DBE7" FontWeight="SemiBold" />
+                  <TextBlock Text="Bounding-box centre · X, Y, Z" Foreground="#929DB2" FontSize="10" />
+                  <TextBlock Text="{Binding MeasurementCenter}" Foreground="#D5DBE7" />
+                  <TextBlock Text="Bounding-box diagonal" Foreground="#929DB2" FontSize="10" />
+                  <TextBlock Text="{Binding MeasurementDiagonal}" Foreground="#D5DBE7" />
+                  <TextBlock Text="Mesh vertices" Foreground="#929DB2" FontSize="10" />
+                  <TextBlock Text="{Binding MeasurementVertexCount}" Foreground="#D5DBE7" />
+                  <Separator Margin="0,6" />
                   <TextBlock Text="PRINT PROFILE" Foreground="#AAB3C5" FontSize="11" FontWeight="Bold" />
                   <TextBlock Text="Layer height (mm)" Foreground="#929DB2" FontSize="10" />
                   <TextBox Text="{Binding LayerHeight, Mode=TwoWay}" Watermark="0.20" />
