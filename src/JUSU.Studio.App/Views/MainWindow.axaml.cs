@@ -51,7 +51,10 @@ public partial class MainWindow : Window
         var names = Viewport.ObjectNames;
         ObjectSelector.ItemsSource = names;
         ObjectSelector.SelectedIndex = Viewport.SelectedObjectIndex;
-        HierarchyList.ItemsSource = names;
+        HierarchyList.ItemsSource = Viewport.HierarchyRows;
+        var hierarchyIndices = Viewport.HierarchyRowObjectIndices;
+        var selectedRow = hierarchyIndices.ToList().FindIndex(index => index == Viewport.SelectedObjectIndex);
+        HierarchyList.SelectedIndex = selectedRow;
         HierarchyList.SelectedIndex = Viewport.SelectedObjectIndex;
         HierarchyCount.Text = $"{Viewport.ObjectCount} OBJECT{(Viewport.ObjectCount == 1 ? "" : "S")}  ·  {Viewport.SelectionCount} SELECTED  ·  {Viewport.TriangleCount:N0} TRIANGLES  ·  {Viewport.VertexCount:N0} VERTICES";
         _refreshingSceneUi = false;
@@ -165,7 +168,32 @@ public partial class MainWindow : Window
             return;
         }
         Viewport.SetSelectedTransform(new SceneTransform { Position = position, RotationDegrees = rotation, Scale = scale });
-        vm.ProjectStatus = "Transform applied.";
+        vm.ProjectStatus = "Transform applied to selected object.";
+    }
+
+    private void ApplyGroupTransform_Click(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is not MainWindowViewModel vm || Viewport.SelectedTransform is null) return;
+        if (!TryVector(vm.PositionX, vm.PositionY, vm.PositionZ, "Position", out var position, out var error) ||
+            !TryVector(vm.RotationX, vm.RotationY, vm.RotationZ, "Rotation", out var rotation, out error) ||
+            !TryVector(vm.ScaleX, vm.ScaleY, vm.ScaleZ, "Scale", out var scale, out error))
+        {
+            vm.ProjectStatus = error;
+            return;
+        }
+        try
+        {
+            var applied = Viewport.ApplySelectedGroupTransform(new SceneTransform
+            {
+                Position = position,
+                RotationDegrees = rotation,
+                Scale = scale
+            });
+            vm.ProjectStatus = applied
+                ? "Transform applied to every object in the group."
+                : "Select an unlocked group to apply a group transform.";
+        }
+        catch (ArgumentOutOfRangeException ex) { vm.ProjectStatus = ex.Message; }
     }
 
     private static bool TryVector(string x, string y, string z, string label, out Vector3 value, out string error)
@@ -370,8 +398,18 @@ public partial class MainWindow : Window
 
     private void Hierarchy_SelectionChanged(object? sender, SelectionChangedEventArgs e)
     {
-        if (!_refreshingSceneUi && HierarchyList.SelectedIndex >= 0)
-            Viewport.SelectObject(HierarchyList.SelectedIndex);
+        if (_refreshingSceneUi || HierarchyList.SelectedIndex < 0) return;
+        var row = HierarchyList.SelectedIndex;
+        var indices = Viewport.HierarchyRowObjectIndices;
+        if (row >= indices.Count) return;
+        if (indices[row] < 0)
+        {
+            var groupNames = Viewport.HierarchyRowGroupNames;
+            if (row < groupNames.Count && groupNames[row] is { } groupName)
+                Viewport.ToggleGroupCollapsed(groupName);
+            return;
+        }
+        Viewport.SelectObject(indices[row]);
     }
 
     private void Transform_Click(object? sender, RoutedEventArgs e)
