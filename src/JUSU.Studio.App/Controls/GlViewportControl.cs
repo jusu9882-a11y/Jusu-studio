@@ -570,6 +570,13 @@ public sealed class GlViewportControl : OpenGlControlBase
             throw new ArgumentOutOfRangeException(nameof(desired), "Transform values must be finite and scale must be greater than 0 and no more than 20.");
 
         var ratio = new Vector3(desired.Scale.X / current.Scale.X, desired.Scale.Y / current.Scale.Y, desired.Scale.Z / current.Scale.Z);
+        if (members.Any(item =>
+        {
+            var next = item.Transform.Scale * ratio;
+            return next.X < 0.05f || next.Y < 0.05f || next.Z < 0.05f ||
+                   next.X > 20f || next.Y > 20f || next.Z > 20f;
+        }))
+            throw new ArgumentOutOfRangeException(nameof(desired), "The group scale would move one or more objects outside the supported 0.05–20 range.");
         var radians = (desired.RotationDegrees - current.RotationDegrees) * (MathF.PI / 180f);
         var deltaRotation = Quaternion.CreateFromYawPitchRoll(radians.Y, radians.X, radians.Z);
         SaveUndoState();
