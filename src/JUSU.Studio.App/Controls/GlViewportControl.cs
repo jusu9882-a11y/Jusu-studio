@@ -945,12 +945,17 @@ public sealed class GlViewportControl : OpenGlControlBase
                 _ => new Vector3(anchor.Scale.X, anchor.Scale.Y, component)
             };
             var ratio = desiredScale / anchor.Scale;
+            if (_gizmoStartTransforms.Values.Any(start =>
+            {
+                var nextScale = start.Scale * ratio;
+                return nextScale.X < 0.05f || nextScale.Y < 0.05f || nextScale.Z < 0.05f ||
+                       nextScale.X > 20f || nextScale.Y > 20f || nextScale.Z > 20f;
+            }))
+                return;
+
             foreach (var (index, start) in _gizmoStartTransforms)
             {
                 var nextScale = start.Scale * ratio;
-                if (nextScale.X < 0.05f || nextScale.Y < 0.05f || nextScale.Z < 0.05f ||
-                    nextScale.X > 20f || nextScale.Y > 20f || nextScale.Z > 20f)
-                    continue;
                 var relative = start.Position - anchorPosition;
                 _sceneObjects[index].Transform = start with
                 {
