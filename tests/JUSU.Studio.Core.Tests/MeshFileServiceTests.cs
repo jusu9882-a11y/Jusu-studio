@@ -280,6 +280,46 @@ public sealed class MeshFileServiceTests
             MeshTopologyAnalyzer.Analyze(CreateTriangle().Mesh, 0));
     }
 
+
+    [Fact]
+    public void MeshTopologyAnalyzer_RecognizesConsistentWindingAcrossAdjacentFaces()
+    {
+        var mesh = new MeshData("TwoFaces",
+        [
+            Vector3.Zero, Vector3.UnitX, Vector3.UnitY,
+            Vector3.UnitX, new Vector3(1, 1, 0), Vector3.UnitY
+        ]);
+
+        var report = MeshTopologyAnalyzer.Analyze(mesh);
+
+        Assert.Equal(0, report.InconsistentOrientationEdgeCount);
+        Assert.True(report.HasConsistentOrientation);
+    }
+
+    [Fact]
+    public void MeshTopologyAnalyzer_DetectsAdjacentFacesWithMatchingSharedEdgeDirection()
+    {
+        var mesh = new MeshData("FlippedFace",
+        [
+            Vector3.Zero, Vector3.UnitX, Vector3.UnitY,
+            Vector3.UnitX, Vector3.UnitY, new Vector3(1, 1, 0)
+        ]);
+
+        var report = MeshTopologyAnalyzer.Analyze(mesh);
+
+        Assert.Equal(1, report.InconsistentOrientationEdgeCount);
+        Assert.False(report.HasConsistentOrientation);
+    }
+
+    [Fact]
+    public void MeshTopologyAnalyzer_PrimitiveCubeHasConsistentFaceWinding()
+    {
+        var report = MeshTopologyAnalyzer.Analyze(PrimitiveFactory.CreateCube());
+
+        Assert.Equal(0, report.InconsistentOrientationEdgeCount);
+        Assert.True(report.HasConsistentOrientation);
+    }
+
     private static SceneObject CreateTriangle()
     {
         var mesh = new MeshData("Triangle",
