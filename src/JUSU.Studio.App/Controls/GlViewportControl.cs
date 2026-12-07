@@ -440,7 +440,7 @@ public sealed class GlViewportControl : OpenGlControlBase
 
     public void SelectObject(int index)
     {
-        if (index < 0 || index >= _sceneObjects.Count || _sceneObjects[index].IsLocked || _sceneObjects[index].IsHidden) return;
+        if (index < 0 || index >= _sceneObjects.Count) return;
         _selectedObjectIndex = index;
         _selectedObjectIndices.Clear();
         _selectedObjectIndices.Add(index);
@@ -541,7 +541,7 @@ public sealed class GlViewportControl : OpenGlControlBase
     public void SetSelectedTransform(SceneTransform transform)
     {
         ArgumentNullException.ThrowIfNull(transform);
-        if (!HasSelection) return;
+        if (!HasSelection || _sceneObjects[_selectedObjectIndex].IsLocked) return;
         if (!IsFinite(transform.Position) || !IsFinite(transform.RotationDegrees) || !IsFinite(transform.Scale) ||
             transform.Scale.X <= 0 || transform.Scale.Y <= 0 || transform.Scale.Z <= 0 ||
             transform.Scale.X > 20 || transform.Scale.Y > 20 || transform.Scale.Z > 20)
@@ -556,7 +556,7 @@ public sealed class GlViewportControl : OpenGlControlBase
 
     public void MoveSelected(Vector3 delta)
     {
-        if (!HasSelection) return;
+        if (!HasSelection || _sceneObjects[_selectedObjectIndex].IsLocked) return;
         SaveUndoState();
         var item = _sceneObjects[_selectedObjectIndex];
         item.Transform = item.Transform with { Position = item.Transform.Position + delta };
@@ -565,7 +565,7 @@ public sealed class GlViewportControl : OpenGlControlBase
 
     public void RotateSelected(Vector3 deltaDegrees)
     {
-        if (!HasSelection) return;
+        if (!HasSelection || _sceneObjects[_selectedObjectIndex].IsLocked) return;
         SaveUndoState();
         var item = _sceneObjects[_selectedObjectIndex];
         item.Transform = item.Transform with { RotationDegrees = item.Transform.RotationDegrees + deltaDegrees };
@@ -574,7 +574,7 @@ public sealed class GlViewportControl : OpenGlControlBase
 
     public void ScaleSelected(float factor)
     {
-        if (!HasSelection || factor <= 0) return;
+        if (!HasSelection || _sceneObjects[_selectedObjectIndex].IsLocked || factor <= 0) return;
         SaveUndoState();
         var item = _sceneObjects[_selectedObjectIndex];
         var next = Vector3.Clamp(item.Transform.Scale * factor, new Vector3(0.05f), new Vector3(20f));
@@ -585,8 +585,10 @@ public sealed class GlViewportControl : OpenGlControlBase
     public void DeleteSelected()
     {
         if (!HasSelection) return;
+        var removable = _selectedObjectIndices.Where(index => index >= 0 && index < _sceneObjects.Count && !_sceneObjects[index].IsLocked).ToArray();
+        if (removable.Length == 0 && _sceneObjects[_selectedObjectIndex].IsLocked) return;
         SaveUndoState();
-        var removeIndices = _selectedObjectIndices.OrderByDescending(index => index).ToArray();
+        var removeIndices = removable.OrderByDescending(index => index).ToArray();
         if (removeIndices.Length == 0) removeIndices = [_selectedObjectIndex];
         foreach (var index in removeIndices)
             if (index >= 0 && index < _sceneObjects.Count) _sceneObjects.RemoveAt(index);
@@ -734,7 +736,7 @@ public sealed class GlViewportControl : OpenGlControlBase
 
     private int TryBeginGizmoDrag(Point pointer)
     {
-        if (!HasSelection) return -1;
+        if (!HasSelection || _sceneObjects[_selectedObjectIndex].IsLocked) return -1;
         var selectedTransform = _sceneObjects[_selectedObjectIndex].Transform;
         var origin = selectedTransform.Position;
         var projectedOrigin = ProjectToScreen(origin);
