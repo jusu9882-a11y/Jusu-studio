@@ -429,6 +429,8 @@ public sealed class GlViewportControl : OpenGlControlBase
         };
         _sceneObjects.Add(item);
         _selectedObjectIndex = _sceneObjects.Count - 1;
+        _selectedObjectIndices.Clear();
+        _selectedObjectIndices.Add(_selectedObjectIndex);
         RebuildSceneMesh();
     }
 
