@@ -18,6 +18,6 @@ public sealed class SceneObject
     public string? GroupName { get; set; }
     public bool IsHidden { get; set; }
     public bool IsLocked { get; set; }
-    public MeshData Mesh { get; }
+    public MeshData Mesh { get; set; }
     public SceneTransform Transform { get; set; } = new();
 }
