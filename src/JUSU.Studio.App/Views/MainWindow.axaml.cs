@@ -455,6 +455,14 @@ public partial class MainWindow : Window
             vm.ProjectStatus = Viewport.FrameSelected() ? "Viewport centered on selected object." : "Select an object to frame it.";
     }
 
+    private void FrameSelection_Click(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is MainWindowViewModel vm)
+            vm.ProjectStatus = Viewport.FrameSelection()
+                ? $"Viewport fitted to {Viewport.SelectionCount} selected object(s)."
+                : "Select one or more objects with geometry to frame them.";
+    }
+
     private void FrameAll_Click(object? sender, RoutedEventArgs e)
     {
         if (DataContext is MainWindowViewModel vm)
