@@ -97,6 +97,48 @@ public sealed class SceneProjectSerializerTests
         Assert.Single(loaded.Objects);
     }
 
+    [Fact]
+    public async Task SaveAndLoadProjectAsync_PreservesWorkPlanesAndActivePlane()
+    {
+        var scene = new[] { CreateObject() };
+        var planes = new[]
+        {
+            new ConstructionWorkPlane("plane-a", "Front", Vector3.Zero, Vector3.UnitZ),
+            new ConstructionWorkPlane("plane-b", "Angled", Vector3.One, Vector3.Normalize(Vector3.One), false)
+        };
+        await using var stream = new MemoryStream();
+
+        await SceneProjectSerializer.SaveAsync(stream, scene, MeasurementUnit.Millimeter, planes, "plane-a");
+        stream.Position = 0;
+        var loaded = await SceneProjectSerializer.LoadProjectAsync(stream);
+
+        Assert.Equal("plane-a", loaded.ActiveWorkPlaneId);
+        Assert.Equal(2, loaded.WorkPlanes.Count);
+        Assert.Equal("Front", loaded.WorkPlanes[0].Name);
+        Assert.Equal(Vector3.UnitZ, loaded.WorkPlanes[0].Normal);
+        Assert.False(loaded.WorkPlanes[1].IsVisible);
+    }
+
+    [Fact]
+    public void ValidateWorkPlanes_RejectsDuplicateIdsAndMissingActivePlane()
+    {
+        var first = new ConstructionWorkPlane("same", "Front", Vector3.Zero, Vector3.UnitZ);
+        var second = new ConstructionWorkPlane("same", "Top", Vector3.Zero, Vector3.UnitY);
+        Assert.Throws<ArgumentException>(() =>
+            SceneProjectSerializer.ValidateWorkPlanes([first, second], "same"));
+        Assert.Throws<ArgumentException>(() =>
+            SceneProjectSerializer.ValidateWorkPlanes([first], "missing"));
+    }
+
+    [Fact]
+    public void ConstructionWorkPlane_RejectsInvalidNamesAndNormals()
+    {
+        Assert.Throws<ArgumentException>(() =>
+            new ConstructionWorkPlane("id", " ", Vector3.Zero, Vector3.UnitZ).Validate());
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            new ConstructionWorkPlane("id", "Plane", Vector3.Zero, Vector3.Zero).Validate());
+    }
+
     private static SceneObject CreateObject()
     {
         var mesh = new MeshData("Triangle",
