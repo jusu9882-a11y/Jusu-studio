@@ -530,9 +530,9 @@ public sealed class GlViewportControl : OpenGlControlBase
             throw new ArgumentException("Group names must contain 1–80 characters.", nameof(name));
         var selected = _selectedObjectIndices.ToHashSet();
         var conflictingGroup = _sceneObjects
-            .Where(item => string.Equals(item.GroupName, normalized, StringComparison.OrdinalIgnoreCase))
-            .Select((item, index) => index)
-            .Any(index => !selected.Contains(index));
+            .Select((item, index) => (item, index))
+            .Any(pair => string.Equals(pair.item.GroupName, normalized, StringComparison.OrdinalIgnoreCase) &&
+                         !selected.Contains(pair.index));
         if (conflictingGroup)
             throw new InvalidOperationException($"A group named '{normalized}' already exists. Choose a different name to avoid merging groups accidentally.");
         SaveUndoState();
