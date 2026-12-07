@@ -337,7 +337,7 @@ public sealed class GlViewportControl : OpenGlControlBase
         {
             if (_distanceMeasureMode)
             {
-                if (TryPickNearestVertex(e.GetPosition(this), out var point))
+                if (TryPickSurfacePoint(e.GetPosition(this), out var point))
                 {
                     if (_distanceMeasurementPoints.Count == 2)
                         _distanceMeasurementPoints.Clear();
@@ -1104,7 +1104,7 @@ public sealed class GlViewportControl : OpenGlControlBase
     private bool HasSelection => _selectedObjectIndex >= 0 && _selectedObjectIndex < _sceneObjects.Count;
 
 
-    private bool TryPickNearestVertex(Point pointer, out Vector3 pickedPoint)
+    private bool TryPickSurfacePoint(Point pointer, out Vector3 pickedPoint)
     {
         pickedPoint = default;
         if (_sceneObjects.Count == 0) return false;
