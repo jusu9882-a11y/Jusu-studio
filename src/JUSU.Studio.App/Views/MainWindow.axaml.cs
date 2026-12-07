@@ -232,6 +232,75 @@ public partial class MainWindow : Window
         }
     }
 
+    private void AlignSelectionToCustomPlane_Click(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is not MainWindowViewModel vm) return;
+        if (!TryReadVector(vm.CustomPlaneOriginX, vm.CustomPlaneOriginY, vm.CustomPlaneOriginZ, out var origin) ||
+            !TryReadVector(vm.CustomPlaneNormalX, vm.CustomPlaneNormalY, vm.CustomPlaneNormalZ, out var normal))
+        {
+            vm.ProjectStatus = "Custom plane origin and normal must contain finite numeric coordinates.";
+            return;
+        }
+        if (Viewport.SelectionCount == 0)
+        {
+            vm.ProjectStatus = "Select one or more objects before aligning to a custom plane.";
+            return;
+        }
+        try
+        {
+            var plane = ConstructionPlaneService.Create(origin, normal);
+            if (!Viewport.AlignSelectionToCustomPlane(plane))
+            {
+                vm.ProjectStatus = "Custom plane alignment blocked: selection contains a locked object.";
+                return;
+            }
+            vm.ProjectStatus = "Selection origins aligned to the custom construction plane.";
+        }
+        catch (Exception ex)
+        {
+            vm.ProjectStatus = $"Could not align to custom plane: {ex.Message}";
+        }
+    }
+
+    private void PlaceSelectionAtCoordinates_Click(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is not MainWindowViewModel vm) return;
+        if (!TryReadVector(vm.PlacementX, vm.PlacementY, vm.PlacementZ, out var target))
+        {
+            vm.ProjectStatus = "Placement coordinates must be finite numbers.";
+            return;
+        }
+        if (Viewport.SelectionCount == 0)
+        {
+            vm.ProjectStatus = "Select one or more objects before coordinate placement.";
+            return;
+        }
+        try
+        {
+            if (!Viewport.PlaceSelectionOrigin(target))
+            {
+                vm.ProjectStatus = "Coordinate placement blocked: selection contains a locked object.";
+                return;
+            }
+            vm.ProjectStatus = $"Selection placed at {target.X:0.###}, {target.Y:0.###}, {target.Z:0.###} {UnitSuffix(Viewport.SceneUnit)}.";
+        }
+        catch (Exception ex)
+        {
+            vm.ProjectStatus = $"Could not place selection: {ex.Message}";
+        }
+    }
+
+    private static bool TryReadVector(string x, string y, string z, out Vector3 value)
+    {
+        value = default;
+        if (!float.TryParse(x, NumberStyles.Float, CultureInfo.InvariantCulture, out var px) || !float.IsFinite(px) ||
+            !float.TryParse(y, NumberStyles.Float, CultureInfo.InvariantCulture, out var py) || !float.IsFinite(py) ||
+            !float.TryParse(z, NumberStyles.Float, CultureInfo.InvariantCulture, out var pz) || !float.IsFinite(pz))
+            return false;
+        value = new Vector3(px, py, pz);
+        return true;
+    }
+
     private void GridSnap_Changed(object? sender, RoutedEventArgs e)
     {
         if (_refreshingSceneUi || DataContext is not MainWindowViewModel vm) return;
