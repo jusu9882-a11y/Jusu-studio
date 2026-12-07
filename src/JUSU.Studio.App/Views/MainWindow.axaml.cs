@@ -95,6 +95,61 @@ public partial class MainWindow : Window
         }
     }
 
+    private void CreateGroup_Click(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is not MainWindowViewModel vm) return;
+        try
+        {
+            Viewport.GroupSelection(vm.GroupName);
+            vm.ProjectStatus = $"Created group '{vm.GroupName.Trim()}'.";
+            RefreshObjectSelector();
+        }
+        catch (Exception ex) { vm.ProjectStatus = ex.Message; }
+    }
+
+    private void RenameGroup_Click(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is not MainWindowViewModel vm) return;
+        try
+        {
+            vm.ProjectStatus = Viewport.RenameSelectedGroup(vm.GroupName)
+                ? $"Renamed group to '{vm.GroupName.Trim()}'."
+                : "Select an object that belongs to a group.";
+            RefreshObjectSelector();
+        }
+        catch (Exception ex) { vm.ProjectStatus = ex.Message; }
+    }
+
+    private void Ungroup_Click(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is not MainWindowViewModel vm) return;
+        vm.ProjectStatus = Viewport.UngroupSelection() ? "Group removed; objects retained." : "Select a grouped object first.";
+        RefreshObjectSelector();
+    }
+
+    private void HideGroup_Click(object? sender, RoutedEventArgs e) => SetGroupVisibility(true);
+    private void ShowGroup_Click(object? sender, RoutedEventArgs e) => SetGroupVisibility(false);
+    private void LockGroup_Click(object? sender, RoutedEventArgs e) => SetGroupLock(true);
+    private void UnlockGroup_Click(object? sender, RoutedEventArgs e) => SetGroupLock(false);
+
+    private void SetGroupVisibility(bool hidden)
+    {
+        if (DataContext is not MainWindowViewModel vm) return;
+        vm.ProjectStatus = Viewport.SetSelectedGroupHidden(hidden)
+            ? (hidden ? "Group hidden." : "Group shown.")
+            : "Select a grouped object first.";
+        RefreshObjectSelector();
+    }
+
+    private void SetGroupLock(bool locked)
+    {
+        if (DataContext is not MainWindowViewModel vm) return;
+        vm.ProjectStatus = Viewport.SetSelectedGroupLocked(locked)
+            ? (locked ? "Group locked." : "Group unlocked.")
+            : "Select a grouped object first.";
+        RefreshObjectSelector();
+    }
+
     private void ApplyTransform_Click(object? sender, RoutedEventArgs e)
     {
         if (DataContext is not MainWindowViewModel vm || Viewport.SelectedTransform is null) return;
