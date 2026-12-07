@@ -270,8 +270,15 @@ public partial class MainWindow : Window
             foreach (var file in files)
             {
                 await using var stream = await file.OpenReadAsync();
-                var imported = await MeshFileService.ImportAsync(stream, file.Name);
-                importedItems.AddRange(imported);
+                try
+                {
+                    var imported = await MeshFileService.ImportAsync(stream, file.Name);
+                    importedItems.AddRange(imported);
+                }
+                catch (Exception ex) when (ex is InvalidDataException or NotSupportedException or IOException)
+                {
+                    throw new InvalidDataException($"Could not import '{file.Name}': {ex.Message}", ex);
+                }
             }
             Viewport.ImportMeshes(importedItems);
             RefreshObjectSelector();
