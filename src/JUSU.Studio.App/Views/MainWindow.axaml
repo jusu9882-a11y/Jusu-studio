@@ -167,7 +167,7 @@
                   <Button Content="Align Selection to Custom Plane" Click="AlignSelectionToCustomPlane_Click" />
                   <TextBlock Text="The normal defines the plane orientation. A zero normal is invalid." Foreground="#7E899D" FontSize="10" TextWrapping="Wrap" />
                   <Button Content="Click Viewport to Place Selection" Click="ToggleConstructionPlacement_Click" />
-                  <TextBlock Text="Enable placement, then click a point in the viewport. The selected set moves together with its first object origin at the hit point. Click the button again to exit placement mode." Foreground="#7E899D" FontSize="10" TextWrapping="Wrap" />
+                  <TextBlock Text="The viewport displays the active work-plane grid and a live placement crosshair. Move the pointer to preview the hit point; click to place the selected set with its first object origin at that point. Grid snapping is applied when enabled. Click the button again to exit placement mode." Foreground="#7E899D" FontSize="10" TextWrapping="Wrap" />
                   <Separator Margin="0,6" />
                   <TextBlock Text="POINT-BASED PLACEMENT" Foreground="#AAB3C5" FontSize="11" FontWeight="Bold" />
                   <TextBlock Text="Target origin X, Y, Z (project units)" Foreground="#929DB2" FontSize="10" />
