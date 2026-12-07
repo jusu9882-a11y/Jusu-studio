@@ -2,19 +2,16 @@ using System.Numerics;
 
 namespace JUSU.Studio.Core.Geometry;
 
-public enum ConstructionPlane
-{
-    XY,
-    XZ,
-    YZ
-}
+public readonly record struct CustomConstructionPlane(Vector3 Origin, Vector3 Normal);
 
-/// <summary>Coordinate operations for the three principal world-aligned construction planes.</summary>
+/// <summary>Operations for arbitrary construction planes and ray-based point placement.</summary>
 public static class ConstructionPlaneService
 {
     public static Vector3 ProjectPoint(Vector3 point, ConstructionPlane plane, float offset = 0f)
     {
-        Validate(point, offset, plane);
+        ValidatePoint(point);
+        if (!Enum.IsDefined(plane)) throw new ArgumentOutOfRangeException(nameof(plane));
+        if (!float.IsFinite(offset)) throw new ArgumentOutOfRangeException(nameof(offset));
         return plane switch
         {
             ConstructionPlane.XY => new Vector3(point.X, point.Y, offset),
@@ -32,12 +29,57 @@ public static class ConstructionPlaneService
         _ => throw new ArgumentOutOfRangeException(nameof(plane))
     };
 
-    private static void Validate(Vector3 point, float offset, ConstructionPlane plane)
+    public static CustomConstructionPlane Create(Vector3 origin, Vector3 normal)
     {
-        if (!Enum.IsDefined(plane)) throw new ArgumentOutOfRangeException(nameof(plane));
+        ValidatePoint(origin);
+        ValidatePoint(normal);
+        if (normal.LengthSquared() < 1e-12f)
+            throw new ArgumentOutOfRangeException(nameof(normal), "Plane normal must not be zero.");
+        return new CustomConstructionPlane(origin, Vector3.Normalize(normal));
+    }
+
+    public static CustomConstructionPlane CreateFromThreePoints(Vector3 a, Vector3 b, Vector3 c)
+    {
+        ValidatePoint(a); ValidatePoint(b); ValidatePoint(c);
+        var cross = Vector3.Cross(b - a, c - a);
+        if (!float.IsFinite(cross.LengthSquared()) || cross.LengthSquared() < 1e-12f)
+            throw new ArgumentException("The three points must not be collinear.");
+        return Create(a, cross);
+    }
+
+    public static Vector3 ProjectPoint(Vector3 point, CustomConstructionPlane plane)
+    {
+        ValidatePoint(point);
+        var normalized = Create(plane.Origin, plane.Normal);
+        var signedDistance = Vector3.Dot(point - normalized.Origin, normalized.Normal);
+        return point - signedDistance * normalized.Normal;
+    }
+
+    public static bool TryIntersectRay(
+        Vector3 rayOrigin, Vector3 rayDirection, CustomConstructionPlane plane, out Vector3 intersection)
+    {
+        ValidatePoint(rayOrigin);
+        ValidatePoint(rayDirection);
+        var normalized = Create(plane.Origin, plane.Normal);
+        var denominator = Vector3.Dot(rayDirection, normalized.Normal);
+        if (MathF.Abs(denominator) < 1e-7f)
+        {
+            intersection = default;
+            return false;
+        }
+        var distance = Vector3.Dot(normalized.Origin - rayOrigin, normalized.Normal) / denominator;
+        if (!float.IsFinite(distance) || distance < 0f)
+        {
+            intersection = default;
+            return false;
+        }
+        intersection = rayOrigin + distance * rayDirection;
+        return float.IsFinite(intersection.X) && float.IsFinite(intersection.Y) && float.IsFinite(intersection.Z);
+    }
+
+    private static void ValidatePoint(Vector3 point)
+    {
         if (!float.IsFinite(point.X) || !float.IsFinite(point.Y) || !float.IsFinite(point.Z))
-            throw new ArgumentOutOfRangeException(nameof(point), "Point coordinates must be finite.");
-        if (!float.IsFinite(offset))
-            throw new ArgumentOutOfRangeException(nameof(offset), "Plane offset must be finite.");
+            throw new ArgumentOutOfRangeException(nameof(point), "Coordinates must be finite.");
     }
 }
