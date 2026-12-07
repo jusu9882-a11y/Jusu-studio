@@ -143,6 +143,14 @@
                   <ComboBox ItemsSource="{Binding GridSnapIncrements}" SelectedItem="{Binding SelectedGridSnapIncrement, Mode=TwoWay}" x:Name="GridSnapIncrementSelector" />
                   <TextBlock Text="Snapping affects move operations only; numeric transforms remain exact." Foreground="#7E899D" FontSize="10" TextWrapping="Wrap" />
                   <Separator Margin="0,6" />
+                  <TextBlock Text="CONSTRUCTION PLANE" Foreground="#AAB3C5" FontSize="11" FontWeight="Bold" />
+                  <TextBlock Text="World-aligned work plane" Foreground="#929DB2" FontSize="10" />
+                  <ComboBox ItemsSource="{Binding ConstructionPlanes}" SelectedItem="{Binding SelectedConstructionPlane, Mode=TwoWay}" x:Name="ConstructionPlaneSelector" />
+                  <TextBlock Text="Plane offset (project scene units)" Foreground="#929DB2" FontSize="10" />
+                  <TextBox Text="{Binding ConstructionPlaneOffset, Mode=TwoWay}" Watermark="0" />
+                  <Button Content="Align Selection to Plane" Click="AlignSelectionToPlane_Click" />
+                  <TextBlock Text="Projects selected object origins onto XY, XZ or YZ while preserving the other two coordinates. Locked objects cannot be moved." Foreground="#7E899D" FontSize="10" TextWrapping="Wrap" />
+                  <Separator Margin="0,6" />
                   <TextBlock Text="MEASUREMENTS" Foreground="#AAB3C5" FontSize="11" FontWeight="Bold" />
                   <TextBlock Text="Project scene unit (changing this converts the model without changing its physical size)" Foreground="#929DB2" FontSize="10" TextWrapping="Wrap" />
                   <ComboBox ItemsSource="{Binding MeasurementUnits}" SelectedItem="{Binding SelectedSceneUnit, Mode=TwoWay}" SelectionChanged="SceneUnit_SelectionChanged" />
