@@ -61,6 +61,8 @@ public partial class MainWindow : Window
             vm.SelectedSceneUnit = Viewport.SceneUnit.ToString();
             vm.GridSnappingEnabled = Viewport.GridSnappingEnabled;
             vm.SelectedGridSnapIncrement = Viewport.GridSnapIncrement.ToString("0.###", CultureInfo.InvariantCulture);
+            vm.WorkPlaneNames = Viewport.WorkPlanes.Select(item => item.Name).ToArray();
+            vm.SelectedWorkPlaneName = Viewport.ActiveWorkPlane?.Name ?? Viewport.WorkPlanes.FirstOrDefault()?.Name ?? string.Empty;
         }
         var names = Viewport.ObjectNames;
         ObjectSelector.ItemsSource = names;
@@ -201,6 +203,91 @@ public partial class MainWindow : Window
         {
             vm.ProjectStatus = $"Could not change scene unit: {ex.Message}";
             vm.SelectedSceneUnit = Viewport.SceneUnit.ToString();
+        }
+    }
+
+    private ConstructionWorkPlane? FindSelectedWorkPlane(MainWindowViewModel vm) =>
+        Viewport.WorkPlanes.FirstOrDefault(item => string.Equals(item.Name, vm.SelectedWorkPlaneName, StringComparison.Ordinal));
+
+    private void CreateWorkPlane_Click(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is not MainWindowViewModel vm) return;
+        if (!TryReadVector(vm.CustomPlaneOriginX, vm.CustomPlaneOriginY, vm.CustomPlaneOriginZ, out var origin) ||
+            !TryReadVector(vm.CustomPlaneNormalX, vm.CustomPlaneNormalY, vm.CustomPlaneNormalZ, out var normal))
+        {
+            vm.ProjectStatus = "Work-plane origin and normal must contain finite numeric coordinates.";
+            return;
+        }
+        try
+        {
+            var plane = Viewport.CreateWorkPlane(vm.WorkPlaneNameInput, origin, normal);
+            vm.SelectedWorkPlaneName = plane.Name;
+            vm.ProjectStatus = $"Created work plane '{plane.Name}'.";
+            RefreshObjectSelector();
+            vm.SelectedWorkPlaneName = plane.Name;
+        }
+        catch (Exception ex) { vm.ProjectStatus = $"Could not create work plane: {ex.Message}"; }
+    }
+
+    private void ActivateWorkPlane_Click(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is not MainWindowViewModel vm) return;
+        var plane = FindSelectedWorkPlane(vm);
+        if (plane is null) { vm.ProjectStatus = "Select a work plane first."; return; }
+        try
+        {
+            if (Viewport.ActivateWorkPlane(plane.Id))
+            {
+                vm.ProjectStatus = $"Active work plane: {plane.Name}.";
+                RefreshObjectSelector();
+            }
+        }
+        catch (Exception ex) { vm.ProjectStatus = ex.Message; }
+    }
+
+    private void RenameWorkPlane_Click(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is not MainWindowViewModel vm) return;
+        var plane = FindSelectedWorkPlane(vm);
+        if (plane is null) { vm.ProjectStatus = "Select a work plane first."; return; }
+        try
+        {
+            if (Viewport.RenameWorkPlane(plane.Id, vm.WorkPlaneNameInput))
+            {
+                vm.SelectedWorkPlaneName = vm.WorkPlaneNameInput.Trim();
+                vm.ProjectStatus = $"Renamed work plane to '{vm.SelectedWorkPlaneName}'.";
+                RefreshObjectSelector();
+                vm.SelectedWorkPlaneName = vm.WorkPlaneNameInput.Trim();
+            }
+        }
+        catch (Exception ex) { vm.ProjectStatus = $"Could not rename work plane: {ex.Message}"; }
+    }
+
+    private void ToggleWorkPlaneVisibility_Click(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is not MainWindowViewModel vm) return;
+        var plane = FindSelectedWorkPlane(vm);
+        if (plane is null) { vm.ProjectStatus = "Select a work plane first."; return; }
+        var visible = !plane.IsVisible;
+        try
+        {
+            Viewport.SetWorkPlaneVisibility(plane.Id, visible);
+            vm.ProjectStatus = visible ? $"Work plane '{plane.Name}' shown." : $"Work plane '{plane.Name}' hidden.";
+            RefreshObjectSelector();
+            vm.SelectedWorkPlaneName = plane.Name;
+        }
+        catch (Exception ex) { vm.ProjectStatus = ex.Message; }
+    }
+
+    private void DeleteWorkPlane_Click(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is not MainWindowViewModel vm) return;
+        var plane = FindSelectedWorkPlane(vm);
+        if (plane is null) { vm.ProjectStatus = "Select a work plane first."; return; }
+        if (Viewport.DeleteWorkPlane(plane.Id))
+        {
+            vm.ProjectStatus = $"Deleted work plane '{plane.Name}'.";
+            RefreshObjectSelector();
         }
     }
 
