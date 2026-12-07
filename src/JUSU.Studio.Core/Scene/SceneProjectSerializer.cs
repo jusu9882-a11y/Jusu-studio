@@ -10,6 +10,7 @@ public static class SceneProjectSerializer
     private const int CurrentFormatVersion = 2;
     private const int MaximumObjects = 1000;
     private const int MaximumVertexCountPerObject = 2_000_000;
+    private const long MaximumTotalVertexCount = 5_000_000;
 
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
@@ -25,6 +26,7 @@ public static class SceneProjectSerializer
     {
         ArgumentNullException.ThrowIfNull(destination);
         ArgumentNullException.ThrowIfNull(objects);
+        ValidateObjectCollection(objects);
         var document = new ProjectDocument
         {
             FormatVersion = CurrentFormatVersion,
@@ -60,6 +62,7 @@ public static class SceneProjectSerializer
             throw new InvalidDataException("The project contains an invalid number of scene objects.");
 
         var result = new List<SceneObject>(document.Objects.Count);
+        long totalVertexCount = 0;
         foreach (var item in document.Objects)
         {
             if (item is null || string.IsNullOrWhiteSpace(item.Name) ||
@@ -67,6 +70,10 @@ public static class SceneProjectSerializer
                 item.Vertices.Length == 0 || item.Vertices.Length % 9 != 0 ||
                 item.Vertices.Length / 3 > MaximumVertexCountPerObject)
                 throw new InvalidDataException("A scene object contains invalid mesh data.");
+
+            totalVertexCount += item.Vertices.Length / 3;
+            if (totalVertexCount > MaximumTotalVertexCount)
+                throw new InvalidDataException($"The project exceeds the {MaximumTotalVertexCount:N0}-vertex scene limit.");
 
             if (item.Vertices.Any(value => !float.IsFinite(value)))
                 throw new InvalidDataException("The project contains non-finite vertex coordinates.");
@@ -96,6 +103,35 @@ public static class SceneProjectSerializer
             });
         }
         return result;
+    }
+
+    private static void ValidateObjectCollection(IReadOnlyList<SceneObject> objects)
+    {
+        if (objects.Count > MaximumObjects)
+            throw new InvalidDataException("A scene can contain at most 1,000 objects.");
+
+        long totalVertexCount = 0;
+        foreach (var item in objects)
+        {
+            if (item is null)
+                throw new InvalidDataException("A scene cannot contain a null object.");
+
+            var vertexCount = item.Mesh.Vertices.Count;
+            if (vertexCount == 0 || vertexCount % 3 != 0 ||
+                vertexCount > MaximumVertexCountPerObject)
+                throw new InvalidDataException("A scene object contains an invalid or oversized mesh.");
+
+            totalVertexCount += vertexCount;
+            if (totalVertexCount > MaximumTotalVertexCount)
+                throw new InvalidDataException($"The scene exceeds the {MaximumTotalVertexCount:N0}-vertex limit.");
+
+            if (item.Mesh.Vertices.Any(vertex =>
+                    !float.IsFinite(vertex.X) || !float.IsFinite(vertex.Y) || !float.IsFinite(vertex.Z)))
+                throw new InvalidDataException("The scene contains non-finite vertex coordinates.");
+
+            if (string.IsNullOrWhiteSpace(item.Name) || string.IsNullOrWhiteSpace(item.Mesh.Name))
+                throw new InvalidDataException("Every scene object must have a name and mesh name.");
+        }
     }
 
     private static float[] ToArray(Vector3 value) => [value.X, value.Y, value.Z];
