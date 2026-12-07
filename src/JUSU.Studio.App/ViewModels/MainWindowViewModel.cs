@@ -67,6 +67,15 @@ public partial class MainWindowViewModel : ObservableObject
     [ObservableProperty] private string selectedConstructionPlane = "XY";
     [ObservableProperty] private string constructionPlaneOffset = "0";
     public string[] ConstructionPlanes { get; } = ["XY", "XZ", "YZ"];
+    [ObservableProperty] private string customPlaneOriginX = "0";
+    [ObservableProperty] private string customPlaneOriginY = "0";
+    [ObservableProperty] private string customPlaneOriginZ = "0";
+    [ObservableProperty] private string customPlaneNormalX = "0";
+    [ObservableProperty] private string customPlaneNormalY = "0";
+    [ObservableProperty] private string customPlaneNormalZ = "1";
+    [ObservableProperty] private string placementX = "0";
+    [ObservableProperty] private string placementY = "0";
+    [ObservableProperty] private string placementZ = "0";
 
     [ObservableProperty] private string positionX = "0";
     [ObservableProperty] private string positionY = "0";
