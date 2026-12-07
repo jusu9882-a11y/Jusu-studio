@@ -57,7 +57,8 @@ public partial class MainWindow : Window
         HierarchyList.SelectedIndex = selectedRow;
         HierarchyCount.Text = $"{Viewport.ObjectCount} OBJECT{(Viewport.ObjectCount == 1 ? "" : "S")}  ·  {Viewport.SelectionCount} SELECTED  ·  {Viewport.TriangleCount:N0} TRIANGLES  ·  {Viewport.VertexCount:N0} VERTICES";
         _refreshingSceneUi = false;
-        SyncTransformInspector();\n        SyncMeasurementInspector();
+        SyncTransformInspector();
+        SyncMeasurementInspector();
     }
 
     private void SyncTransformInspector()
