@@ -1,0 +1,71 @@
+using System.Numerics;
+using JUSU.Studio.Core.Geometry;
+using JUSU.Studio.Core.Scene;
+using Xunit;
+
+namespace JUSU.Studio.Core.Tests;
+
+public sealed class MeasurementServiceTests
+{
+    [Fact]
+    public void Measure_Cube_ReturnsWorldSpaceDimensions()
+    {
+        var item = new SceneObject("Cube", PrimitiveFactory.CreateCube());
+
+        var result = MeasurementService.Measure(item);
+
+        Assert.Equal(new Vector3(1f), result.Dimensions);
+        Assert.Equal(Vector3.Zero, result.Center);
+        Assert.Equal(1.7320508f, result.BoundingBoxDiagonal, 5);
+        Assert.Equal(36, result.VertexCount);
+    }
+
+    [Fact]
+    public void Measure_AppliesScaleRotationAndTranslation()
+    {
+        var item = new SceneObject("Cube", PrimitiveFactory.CreateCube())
+        {
+            Transform = new SceneTransform
+            {
+                Position = new Vector3(3, 4, 5),
+                RotationDegrees = new Vector3(0, 0, 90),
+                Scale = new Vector3(2, 1, 3)
+            }
+        };
+
+        var result = MeasurementService.Measure(item);
+
+        Assert.Equal(new Vector3(1, 2, 3), result.Dimensions);
+        Assert.Equal(new Vector3(3, 4, 5), result.Center);
+    }
+
+    [Theory]
+    [InlineData(10f, MeasurementUnit.Millimeter, MeasurementUnit.Centimeter, 1f)]
+    [InlineData(1f, MeasurementUnit.Inch, MeasurementUnit.Millimeter, 25.4f)]
+    [InlineData(1f, MeasurementUnit.Foot, MeasurementUnit.Meter, 0.3048f)]
+    [InlineData(1f, MeasurementUnit.Meter, MeasurementUnit.Millimeter, 1000f)]
+    public void Convert_UsesCorrectUnitFactors(float value, MeasurementUnit from, MeasurementUnit to, float expected)
+    {
+        Assert.Equal(expected, MeasurementService.Convert(value, from, to), 5);
+    }
+
+    [Fact]
+    public void Distance_ReturnsEuclideanDistance()
+    {
+        Assert.Equal(5f, MeasurementService.Distance(Vector3.Zero, new Vector3(3, 4, 0)));
+    }
+
+    [Fact]
+    public void Convert_RejectsNonFiniteValue()
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            MeasurementService.Convert(float.NaN, MeasurementUnit.Millimeter, MeasurementUnit.Inch));
+    }
+
+    [Fact]
+    public void Distance_RejectsNonFiniteCoordinates()
+    {
+        Assert.Throws<ArgumentException>(() =>
+            MeasurementService.Distance(Vector3.Zero, new Vector3(float.PositiveInfinity, 0, 0)));
+    }
+}
