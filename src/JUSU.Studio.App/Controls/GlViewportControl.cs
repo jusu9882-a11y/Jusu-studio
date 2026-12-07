@@ -338,6 +338,9 @@ public sealed class GlViewportControl : OpenGlControlBase
         if (items.Length == 0) return;
         if (_sceneObjects.Count + items.Length > 1000)
             throw new InvalidDataException("A scene can contain at most 1,000 objects.");
+
+        // Validate the complete prospective scene before changing history or live scene state.
+        SceneProjectSerializer.ValidateObjectCollection(_sceneObjects.Concat(items).ToArray());
         SaveUndoState();
         _sceneObjects.AddRange(items);
         _selectedObjectIndex = _sceneObjects.Count - 1;
