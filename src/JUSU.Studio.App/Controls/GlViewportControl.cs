@@ -1111,7 +1111,7 @@ public sealed class GlViewportControl : OpenGlControlBase
                 if (!IsFinitePoint(a) || !IsFinitePoint(b) || !IsFinitePoint(d))
                     continue;
 
-                if (!TryIntersectRayTriangle(rayOrigin, rayDirection, a, b, d, out var distance))
+                if (!MeasurementService.TryIntersectRayTriangle(rayOrigin, rayDirection, a, b, d, out var distance))
                     continue;
 
                 if (distance < 0.1f || distance >= nearestDistance || distance > 40.1f)
@@ -1139,33 +1139,6 @@ public sealed class GlViewportControl : OpenGlControlBase
             cameraVector.X * cy + unpitchedZ * sy,
             unpitchedY,
             -cameraVector.X * sy + unpitchedZ * cy);
-    }
-
-    private static bool TryIntersectRayTriangle(
-        Vector3 origin, Vector3 direction, Vector3 a, Vector3 b, Vector3 c, out float distance)
-    {
-        const float epsilon = 1e-7f;
-        distance = 0f;
-        var edge1 = b - a;
-        var edge2 = c - a;
-        var p = Vector3.Cross(direction, edge2);
-        var determinant = Vector3.Dot(edge1, p);
-        if (MathF.Abs(determinant) < epsilon)
-            return false;
-
-        var inverseDeterminant = 1f / determinant;
-        var fromA = origin - a;
-        var u = Vector3.Dot(fromA, p) * inverseDeterminant;
-        if (u < 0f || u > 1f)
-            return false;
-
-        var q = Vector3.Cross(fromA, edge1);
-        var v = Vector3.Dot(direction, q) * inverseDeterminant;
-        if (v < 0f || u + v > 1f)
-            return false;
-
-        distance = Vector3.Dot(edge2, q) * inverseDeterminant;
-        return distance > epsilon && float.IsFinite(distance);
     }
 
     private static bool IsFinitePoint(Vector3 point) =>
