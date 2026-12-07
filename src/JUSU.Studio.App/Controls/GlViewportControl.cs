@@ -291,6 +291,8 @@ public sealed class GlViewportControl : OpenGlControlBase
 
         if (HasSelection)
             DrawTransformGizmo();
+        if (_distanceMeasurementPoints.Count > 0)
+            DrawDistanceMeasurementOverlay();
     }
 
     protected override void OnPointerPressed(PointerPressedEventArgs e)
@@ -1085,52 +1087,89 @@ public sealed class GlViewportControl : OpenGlControlBase
         var width = Math.Max(1d, Bounds.Width);
         var height = Math.Max(1d, Bounds.Height);
         var aspect = (float)(width / height);
-        var bestScreenDistance = 18d * 18d;
-        var bestDepth = float.PositiveInfinity;
+        var ndcX = (float)(2d * pointer.X / width - 1d);
+        var ndcY = (float)(1d - 2d * pointer.Y / height);
+
+        var cameraDirection = Vector3.Normalize(new Vector3(ndcX * aspect, ndcY, 1f));
+        var rayDirection = InverseCameraRotation(cameraDirection);
+        var rayOrigin = _camera.Target + InverseCameraRotation(new Vector3(0f, 0f, -_camera.Distance));
+
+        var nearestDistance = float.PositiveInfinity;
         var found = false;
 
         foreach (var item in _sceneObjects)
         {
             if (item.IsHidden) continue;
+
             var matrix = item.Transform.ToMatrix();
-            foreach (var vertex in item.Mesh.Vertices)
+            var vertices = item.Mesh.Vertices;
+            for (var index = 0; index + 2 < vertices.Count; index += 3)
             {
-                var world = Vector3.Transform(vertex, matrix);
-                if (!float.IsFinite(world.X) || !float.IsFinite(world.Y) || !float.IsFinite(world.Z))
+                var a = Vector3.Transform(vertices[index], matrix);
+                var b = Vector3.Transform(vertices[index + 1], matrix);
+                var d = Vector3.Transform(vertices[index + 2], matrix);
+                if (!IsFinitePoint(a) || !IsFinitePoint(b) || !IsFinitePoint(d))
                     continue;
 
-                var relative = world - _camera.Target;
-                var cy = MathF.Cos(_camera.Yaw);
-                var sy = MathF.Sin(_camera.Yaw);
-                var cp = MathF.Cos(_camera.Pitch);
-                var sp = MathF.Sin(_camera.Pitch);
-                var yawX = relative.X * cy - relative.Z * sy;
-                var yawZ = relative.X * sy + relative.Z * cy;
-                var rotatedY = relative.Y * cp - yawZ * sp;
-                var rotatedZ = relative.Y * sp + yawZ * cp;
-                var depth = rotatedZ + _camera.Distance;
-                if (depth <= 0.1f || depth > 40.1f) continue;
+                if (!TryIntersectRayTriangle(rayOrigin, rayDirection, a, b, d, out var distance))
+                    continue;
 
-                var screenX = (yawX / (aspect * depth) + 1f) * 0.5f * width;
-                var screenY = (1f - rotatedY / depth) * 0.5f * height;
-                var dx = screenX - pointer.X;
-                var dy = screenY - pointer.Y;
-                var screenDistance = dx * dx + dy * dy;
-                if (screenDistance > bestScreenDistance) continue;
+                if (distance < 0.1f || distance >= nearestDistance || distance > 40.1f)
+                    continue;
 
-                if (screenDistance < bestScreenDistance ||
-                    (Math.Abs(screenDistance - bestScreenDistance) < 0.001d && depth < bestDepth))
-                {
-                    bestScreenDistance = screenDistance;
-                    bestDepth = depth;
-                    pickedPoint = world;
-                    found = true;
-                }
+                nearestDistance = distance;
+                pickedPoint = rayOrigin + rayDirection * distance;
+                found = true;
             }
         }
 
         return found;
     }
+
+    private Vector3 InverseCameraRotation(Vector3 cameraVector)
+    {
+        var cy = MathF.Cos(_camera.Yaw);
+        var sy = MathF.Sin(_camera.Yaw);
+        var cp = MathF.Cos(_camera.Pitch);
+        var sp = MathF.Sin(_camera.Pitch);
+
+        var unpitchedY = cameraVector.Y * cp + cameraVector.Z * sp;
+        var unpitchedZ = -cameraVector.Y * sp + cameraVector.Z * cp;
+        return new Vector3(
+            cameraVector.X * cy + unpitchedZ * sy,
+            unpitchedY,
+            -cameraVector.X * sy + unpitchedZ * cy);
+    }
+
+    private static bool TryIntersectRayTriangle(
+        Vector3 origin, Vector3 direction, Vector3 a, Vector3 b, Vector3 c, out float distance)
+    {
+        const float epsilon = 1e-7f;
+        distance = 0f;
+        var edge1 = b - a;
+        var edge2 = c - a;
+        var p = Vector3.Cross(direction, edge2);
+        var determinant = Vector3.Dot(edge1, p);
+        if (MathF.Abs(determinant) < epsilon)
+            return false;
+
+        var inverseDeterminant = 1f / determinant;
+        var fromA = origin - a;
+        var u = Vector3.Dot(fromA, p) * inverseDeterminant;
+        if (u < 0f || u > 1f)
+            return false;
+
+        var q = Vector3.Cross(fromA, edge1);
+        var v = Vector3.Dot(direction, q) * inverseDeterminant;
+        if (v < 0f || u + v > 1f)
+            return false;
+
+        distance = Vector3.Dot(edge2, q) * inverseDeterminant;
+        return distance > epsilon && float.IsFinite(distance);
+    }
+
+    private static bool IsFinitePoint(Vector3 point) =>
+        float.IsFinite(point.X) && float.IsFinite(point.Y) && float.IsFinite(point.Z);
 
     private void TrySelectAt(Point pointer, bool toggle, bool extend)
     {
@@ -1351,6 +1390,38 @@ public sealed class GlViewportControl : OpenGlControlBase
             _gizmoStartPointer = pointer;
         }
         return bestAxis;
+    }
+
+    private void DrawDistanceMeasurementOverlay()
+    {
+        if (_gl is null || _distanceMeasurementPoints.Count == 0) return;
+
+        var vertices = new List<float>(48);
+        const float markerSize = 0.08f;
+        foreach (var point in _distanceMeasurementPoints)
+        {
+            AddGizmoLine(vertices, point - Vector3.UnitX * markerSize, point + Vector3.UnitX * markerSize, 1f, 0.78f, 0.12f);
+            AddGizmoLine(vertices, point - Vector3.UnitY * markerSize, point + Vector3.UnitY * markerSize, 1f, 0.78f, 0.12f);
+            AddGizmoLine(vertices, point - Vector3.UnitZ * markerSize, point + Vector3.UnitZ * markerSize, 1f, 0.78f, 0.12f);
+        }
+
+        if (_distanceMeasurementPoints.Count == 2)
+            AddGizmoLine(vertices, _distanceMeasurementPoints[0], _distanceMeasurementPoints[1], 0.15f, 0.9f, 1f);
+
+        _gl.BindBuffer(BufferTargetARB.ArrayBuffer, _gizmoVbo);
+        var data = vertices.ToArray();
+        unsafe
+        {
+            fixed (float* pointer = data)
+                _gl.BufferData(BufferTargetARB.ArrayBuffer, (nuint)(data.Length * sizeof(float)), pointer, BufferUsageARB.DynamicDraw);
+        }
+        _gl.Disable(EnableCap.DepthTest);
+        _gl.BindVertexArray(_gizmoVao);
+        _gl.LineWidth(3f);
+        _gl.DrawArrays(PrimitiveType.Lines, 0, (uint)(data.Length / 6));
+        _gl.LineWidth(1f);
+        _gl.BindVertexArray(_vao);
+        _gl.Enable(EnableCap.DepthTest);
     }
 
     private void DrawTransformGizmo()
