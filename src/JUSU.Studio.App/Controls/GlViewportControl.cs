@@ -698,6 +698,52 @@ public sealed class GlViewportControl : OpenGlControlBase
         RebuildSceneMesh();
     }
 
+    public bool SetSelectionTransform(SceneTransform desired)
+    {
+        ArgumentNullException.ThrowIfNull(desired);
+        if (!HasSelection) return false;
+
+        var targets = GetGizmoTargetIndices();
+        if (targets.Length == 0 || targets.Any(index => _sceneObjects[index].IsLocked))
+            return false;
+        if (!IsFinite(desired.Position) || !IsFinite(desired.RotationDegrees) || !IsFinite(desired.Scale) ||
+            desired.Scale.X <= 0 || desired.Scale.Y <= 0 || desired.Scale.Z <= 0 ||
+            desired.Scale.X > 20 || desired.Scale.Y > 20 || desired.Scale.Z > 20)
+            throw new ArgumentOutOfRangeException(nameof(desired), "Transform values must be finite and scale must be greater than 0 and no more than 20.");
+
+        var anchor = _sceneObjects[_selectedObjectIndex].Transform;
+        var ratio = desired.Scale / anchor.Scale;
+        var starts = targets.ToDictionary(index => index, index => _sceneObjects[index].Transform);
+        if (starts.Values.Any(start =>
+        {
+            var nextScale = start.Scale * ratio;
+            return nextScale.X < 0.05f || nextScale.Y < 0.05f || nextScale.Z < 0.05f ||
+                   nextScale.X > 20f || nextScale.Y > 20f || nextScale.Z > 20f;
+        }))
+            throw new ArgumentOutOfRangeException(nameof(desired), "The selection scale would move one or more objects outside the supported 0.05–20 range.");
+
+        var radians = (desired.RotationDegrees - anchor.RotationDegrees) * (MathF.PI / 180f);
+        var deltaRotation = Quaternion.CreateFromYawPitchRoll(radians.Y, radians.X, radians.Z);
+        SaveUndoState();
+        foreach (var (index, start) in starts)
+        {
+            var relative = start.Position - anchor.Position;
+            var nextPosition = desired.Position + Vector3.Transform(relative * ratio, deltaRotation);
+            var nextRotation = index == _selectedObjectIndex
+                ? desired.RotationDegrees
+                : start.RotationDegrees + (desired.RotationDegrees - anchor.RotationDegrees);
+            _sceneObjects[index].Transform = new SceneTransform
+            {
+                Position = nextPosition,
+                RotationDegrees = nextRotation,
+                Scale = start.Scale * ratio
+            };
+        }
+
+        RebuildSceneMesh();
+        return true;
+    }
+
     private static bool IsFinite(Vector3 value) =>
         float.IsFinite(value.X) && float.IsFinite(value.Y) && float.IsFinite(value.Z);
 
