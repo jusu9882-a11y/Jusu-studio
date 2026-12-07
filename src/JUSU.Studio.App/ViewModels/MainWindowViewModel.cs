@@ -55,6 +55,8 @@ public partial class MainWindowViewModel : ObservableObject
     [ObservableProperty] private string measurementCenter = "—";
     [ObservableProperty] private string measurementDiagonal = "—";
     [ObservableProperty] private string measurementVertexCount = "—";
+    [ObservableProperty] private string pointToPointDistance = "No points selected";
+    [ObservableProperty] private string pointMeasurementStatus = "Start measuring, then click two mesh vertices.";
 
     public string[] MeasurementUnits { get; } = Enum.GetNames<MeasurementUnit>();
     [ObservableProperty] private string groupName = "Group 1";
