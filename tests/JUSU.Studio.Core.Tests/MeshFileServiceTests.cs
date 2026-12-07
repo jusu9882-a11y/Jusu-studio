@@ -2,6 +2,7 @@ using System.Numerics;
 using System.Text;
 using JUSU.Studio.Core.Geometry;
 using JUSU.Studio.Core.Scene;
+using JUSU.Studio.Slicer.Slicing;
 using Xunit;
 
 namespace JUSU.Studio.Core.Tests;
@@ -318,6 +319,29 @@ public sealed class MeshFileServiceTests
 
         Assert.Equal(0, report.InconsistentOrientationEdgeCount);
         Assert.True(report.HasConsistentOrientation);
+    }
+
+
+    [Fact]
+    public void Slicer_ExcludesHiddenObjectsFromPrint()
+    {
+        var visible = new SceneObject("Visible", PrimitiveFactory.CreateCube());
+        var hidden = new SceneObject("Hidden", PrimitiveFactory.CreateCube()) { IsHidden = true };
+
+        var result = SlicerEngine.Slice([visible, hidden]);
+
+        Assert.Equal(12, result.TriangleCount);
+        Assert.True(result.Layers.Count > 0);
+    }
+
+    [Fact]
+    public void Slicer_RejectsSceneWhenEveryObjectIsHidden()
+    {
+        var hidden = new SceneObject("Hidden", PrimitiveFactory.CreateCube()) { IsHidden = true };
+
+        var error = Assert.Throws<InvalidOperationException>(() => SlicerEngine.Slice([hidden]));
+
+        Assert.Contains("visible objects", error.Message, StringComparison.OrdinalIgnoreCase);
     }
 
     private static SceneObject CreateTriangle()
