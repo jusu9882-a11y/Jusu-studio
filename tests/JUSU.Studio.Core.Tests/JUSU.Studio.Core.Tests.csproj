@@ -16,5 +16,6 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../../src/JUSU.Studio.Core/JUSU.Studio.Core.csproj" />
+    <ProjectReference Include="../../src/JUSU.Studio.Slicer/JUSU.Studio.Slicer.csproj" />
   </ItemGroup>
 </Project>
