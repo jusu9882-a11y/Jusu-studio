@@ -31,6 +31,7 @@ public sealed class GlViewportControl : OpenGlControlBase
     private readonly Stack<EditorState> _undo = new();
     private readonly Stack<EditorState> _redo = new();
     private int _selectedObjectIndex = -1;
+    private readonly HashSet<int> _selectedObjectIndices = [];
     private Point _pointerDown;
     private bool _pointerMoved;
     public IReadOnlyList<string> ObjectNames => _sceneObjects.Select(item => item.Name).ToArray();
@@ -38,6 +39,8 @@ public sealed class GlViewportControl : OpenGlControlBase
     public int VertexCount => _sceneObjects.Sum(item => item.Mesh.Vertices.Count);
     public int TriangleCount => VertexCount / 3;
     public int SelectedObjectIndex => _selectedObjectIndex;
+    public IReadOnlyCollection<int> SelectedObjectIndices => _selectedObjectIndices.OrderBy(index => index).ToArray();
+    public int SelectionCount => _selectedObjectIndices.Count;
     public SceneTransform? SelectedTransform => HasSelection ? _sceneObjects[_selectedObjectIndex].Transform : null;
     public event EventHandler? SceneChanged;
     private int _yawLocation;
@@ -58,7 +61,7 @@ public sealed class GlViewportControl : OpenGlControlBase
     private readonly OrbitCamera _camera = new();
 
     private sealed record ObjectState(string Name, MeshData Mesh, SceneTransform Transform);
-    private sealed record EditorState(ObjectState[] Objects, int SelectedIndex);
+    private sealed record EditorState(ObjectState[] Objects, int SelectedIndex, int[] SelectedIndices);
 
     private static readonly float[] GridVertices = BuildGridVertices();
 
@@ -228,7 +231,7 @@ public sealed class GlViewportControl : OpenGlControlBase
     {
         base.OnPointerReleased(e);
         if (_dragging && !_pointerMoved && _gizmoAxis < 0)
-            TrySelectAt(e.GetPosition(this));
+            TrySelectAt(e.GetPosition(this), e.KeyModifiers.HasFlag(KeyModifiers.Control), e.KeyModifiers.HasFlag(KeyModifiers.Shift));
         _dragging = false;
         _gizmoAxis = -1;
         e.Pointer.Capture(null);
@@ -299,6 +302,8 @@ public sealed class GlViewportControl : OpenGlControlBase
         SaveUndoState();
         _sceneObjects.AddRange(items);
         _selectedObjectIndex = _sceneObjects.Count - 1;
+        _selectedObjectIndices.Clear();
+        _selectedObjectIndices.Add(_selectedObjectIndex);
         RebuildSceneMesh();
     }
 
@@ -336,6 +341,8 @@ public sealed class GlViewportControl : OpenGlControlBase
         _sceneObjects.Clear();
         _sceneObjects.AddRange(loaded);
         _selectedObjectIndex = _sceneObjects.Count == 0 ? -1 : 0;
+        _selectedObjectIndices.Clear();
+        if (_selectedObjectIndex >= 0) _selectedObjectIndices.Add(_selectedObjectIndex);
         RebuildSceneMesh();
     }
 
@@ -422,6 +429,8 @@ public sealed class GlViewportControl : OpenGlControlBase
         };
         _sceneObjects.Add(item);
         _selectedObjectIndex = _sceneObjects.Count - 1;
+        _selectedObjectIndices.Clear();
+        _selectedObjectIndices.Add(_selectedObjectIndex);
         RebuildSceneMesh();
     }
 
@@ -429,6 +438,8 @@ public sealed class GlViewportControl : OpenGlControlBase
     {
         if (index < 0 || index >= _sceneObjects.Count) return;
         _selectedObjectIndex = index;
+        _selectedObjectIndices.Clear();
+        _selectedObjectIndices.Add(index);
         RebuildSceneMesh();
     }
 
@@ -501,8 +512,13 @@ public sealed class GlViewportControl : OpenGlControlBase
     {
         if (!HasSelection) return;
         SaveUndoState();
-        _sceneObjects.RemoveAt(_selectedObjectIndex);
+        var removeIndices = _selectedObjectIndices.OrderByDescending(index => index).ToArray();
+        if (removeIndices.Length == 0) removeIndices = [_selectedObjectIndex];
+        foreach (var index in removeIndices)
+            if (index >= 0 && index < _sceneObjects.Count) _sceneObjects.RemoveAt(index);
         _selectedObjectIndex = _sceneObjects.Count == 0 ? -1 : Math.Min(_selectedObjectIndex, _sceneObjects.Count - 1);
+        _selectedObjectIndices.Clear();
+        if (_selectedObjectIndex >= 0) _selectedObjectIndices.Add(_selectedObjectIndex);
         RebuildSceneMesh();
     }
 
@@ -560,7 +576,7 @@ public sealed class GlViewportControl : OpenGlControlBase
 
     private EditorState CaptureState() =>
         new(_sceneObjects.Select(item => new ObjectState(item.Name, item.Mesh, item.Transform)).ToArray(),
-            _selectedObjectIndex);
+            _selectedObjectIndex, _selectedObjectIndices.ToArray());
 
     private void RestoreState(EditorState state)
     {
@@ -568,12 +584,16 @@ public sealed class GlViewportControl : OpenGlControlBase
         foreach (var item in state.Objects)
             _sceneObjects.Add(new SceneObject(item.Name, item.Mesh) { Transform = item.Transform });
         _selectedObjectIndex = state.SelectedIndex;
+        _selectedObjectIndices.Clear();
+        foreach (var index in state.SelectedIndices)
+            if (index >= 0 && index < _sceneObjects.Count) _selectedObjectIndices.Add(index);
+        if (HasSelection) _selectedObjectIndices.Add(_selectedObjectIndex);
         RebuildSceneMesh();
     }
 
     private bool HasSelection => _selectedObjectIndex >= 0 && _selectedObjectIndex < _sceneObjects.Count;
 
-    private void TrySelectAt(Point pointer)
+    private void TrySelectAt(Point pointer, bool toggle, bool extend)
     {
         if (_sceneObjects.Count == 0) return;
         var width = Math.Max(1, Bounds.Width);
@@ -607,7 +627,34 @@ public sealed class GlViewportControl : OpenGlControlBase
                 bestIndex = i;
             }
         }
-        if (bestIndex >= 0) SelectObject(bestIndex);
+        if (bestIndex < 0)
+        {
+            if (!toggle && !extend)
+            {
+                _selectedObjectIndices.Clear();
+                _selectedObjectIndex = -1;
+                RebuildSceneMesh();
+            }
+            return;
+        }
+        if (toggle)
+        {
+            if (!_selectedObjectIndices.Add(bestIndex)) _selectedObjectIndices.Remove(bestIndex);
+            if (_selectedObjectIndices.Count == 0) _selectedObjectIndex = -1;
+            else if (!_selectedObjectIndices.Contains(_selectedObjectIndex)) _selectedObjectIndex = _selectedObjectIndices.Max();
+        }
+        else if (extend)
+        {
+            _selectedObjectIndices.Add(bestIndex);
+            _selectedObjectIndex = bestIndex;
+        }
+        else
+        {
+            _selectedObjectIndices.Clear();
+            _selectedObjectIndices.Add(bestIndex);
+            _selectedObjectIndex = bestIndex;
+        }
+        RebuildSceneMesh();
     }
 
     private int TryBeginGizmoDrag(Point pointer)
@@ -759,7 +806,7 @@ public sealed class GlViewportControl : OpenGlControlBase
         {
             var item = _sceneObjects[i];
             var matrix = item.Transform.ToMatrix();
-            var selected = i == _selectedObjectIndex;
+            var selected = _selectedObjectIndices.Contains(i);
             foreach (var vertex in item.Mesh.Vertices)
             {
                 var p = Vector3.Transform(vertex, matrix);

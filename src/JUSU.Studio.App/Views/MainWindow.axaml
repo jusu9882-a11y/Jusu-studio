@@ -74,7 +74,7 @@
             <local:GlViewportControl x:Name="Viewport" Grid.Row="0" />
             <Border Grid.Row="1" Background="#202432" Padding="14,9">
               <Grid ColumnDefinitions="*,Auto">
-                <TextBlock Text="3D VIEWPORT  ·  ADD SHAPES  ·  LEFT-DRAG TO ORBIT  ·  SCROLL TO ZOOM"
+                <TextBlock Text="3D VIEWPORT  ·  ADD SHAPES  ·  LEFT-DRAG TO ORBIT  ·  CTRL-CLICK TO TOGGLE  ·  SHIFT-CLICK TO ADD  ·  SCROLL TO ZOOM"
                            Foreground="#AAB3C5" FontSize="10" VerticalAlignment="Center" />
                 <TextBlock Grid.Column="1" Text="OPENGL"
                            Foreground="#79C7A5" FontSize="10" VerticalAlignment="Center" />
