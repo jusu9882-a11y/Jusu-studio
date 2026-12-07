@@ -50,6 +50,7 @@
           <Button Content="Redo" Click="Redo_Click" />
           <Button Content="Duplicate" Click="Duplicate_Click" />
           <Button Content="Delete" Click="Delete_Click" />
+          <Button Content="Repair Mesh" Click="RepairMesh_Click" />
           <Button Content="＋ Cube" Click="AddCube_Click" />
           <Button Content="Sphere" Click="AddSphere_Click" />
           <Button Content="Cylinder" Click="AddCylinder_Click" />
