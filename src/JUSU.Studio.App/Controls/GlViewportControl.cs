@@ -422,7 +422,7 @@ public sealed class GlViewportControl : OpenGlControlBase
                     ConstructionPlaneService.TryIntersectRay(rayOrigin, rayDirection, placementPlane, out var point))
                 {
                     if (GridSnappingEnabled)
-                        point = GridSnapService.Snap(point, GridSnapIncrement);
+                        point = ConstructionPlaneService.SnapPointToPlaneGrid(point, placementPlane, GridSnapIncrement);
                     if (PlaceSelectionOrigin(point))
                         ConstructionPointPlaced?.Invoke(point);
                 }
