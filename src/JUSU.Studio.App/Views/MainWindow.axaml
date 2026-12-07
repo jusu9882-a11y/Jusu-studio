@@ -137,6 +137,12 @@
                   <Button Content="Apply Transform to Object" Click="ApplyTransform_Click" />
                   <Button Content="Apply Transform to Group" Click="ApplyGroupTransform_Click" />
                   <Separator Margin="0,6" />
+                  <TextBlock Text="PRECISION SNAPPING" Foreground="#AAB3C5" FontSize="11" FontWeight="Bold" />
+                  <CheckBox Content="Snap move gizmo to grid" IsChecked="{Binding GridSnappingEnabled, Mode=TwoWay}" Checked="GridSnap_Changed" Unchecked="GridSnap_Changed" />
+                  <TextBlock Text="Grid increment (project scene units)" Foreground="#929DB2" FontSize="10" />
+                  <ComboBox ItemsSource="{Binding GridSnapIncrements}" SelectedItem="{Binding SelectedGridSnapIncrement, Mode=TwoWay}" SelectionChanged="GridSnapIncrement_SelectionChanged" />
+                  <TextBlock Text="Snapping affects move operations only; numeric transforms remain exact." Foreground="#7E899D" FontSize="10" TextWrapping="Wrap" />
+                  <Separator Margin="0,6" />
                   <TextBlock Text="MEASUREMENTS" Foreground="#AAB3C5" FontSize="11" FontWeight="Bold" />
                   <TextBlock Text="Project scene unit (changing this converts the model without changing its physical size)" Foreground="#929DB2" FontSize="10" TextWrapping="Wrap" />
                   <ComboBox ItemsSource="{Binding MeasurementUnits}" SelectedItem="{Binding SelectedSceneUnit, Mode=TwoWay}" SelectionChanged="SceneUnit_SelectionChanged" />
