@@ -1288,7 +1288,14 @@ public sealed class GlViewportControl : OpenGlControlBase
             {
                 var position = start.Position + movement;
                 if (GridSnappingEnabled)
-                    position = GridSnapService.Snap(position, GridSnapIncrement);
+                {
+                    position = _gizmoAxis switch
+                    {
+                        0 => new Vector3(GridSnapService.Snap(position.X, GridSnapIncrement), position.Y, position.Z),
+                        1 => new Vector3(position.X, GridSnapService.Snap(position.Y, GridSnapIncrement), position.Z),
+                        _ => new Vector3(position.X, position.Y, GridSnapService.Snap(position.Z, GridSnapIncrement))
+                    };
+                }
                 _sceneObjects[index].Transform = start with { Position = position };
             }
         }
