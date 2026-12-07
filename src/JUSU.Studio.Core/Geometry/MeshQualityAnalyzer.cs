@@ -42,7 +42,7 @@ public static class MeshQualityAnalyzer
             var c = vertices[triangle * 3 + 2];
             if (!IsFinite(a) || !IsFinite(b) || !IsFinite(c))
             {
-                nonFiniteVertexCount += CountNonFinite(a) + CountNonFinite(b) + CountNonFinite(c);
+                nonFiniteVertexCount += (IsFinite(a) ? 0 : 1) + (IsFinite(b) ? 0 : 1) + (IsFinite(c) ? 0 : 1);
                 issues.Add(new MeshQualityIssue(
                     triangle, "non_finite_vertex",
                     "The triangle contains a non-finite vertex coordinate."));
@@ -75,8 +75,5 @@ public static class MeshQualityAnalyzer
     private static bool IsFinite(Vector3 value) =>
         float.IsFinite(value.X) && float.IsFinite(value.Y) && float.IsFinite(value.Z);
 
-    private static int CountNonFinite(Vector3 value) =>
-        (float.IsFinite(value.X) ? 0 : 1) +
-        (float.IsFinite(value.Y) ? 0 : 1) +
-        (float.IsFinite(value.Z) ? 0 : 1);
+
 }
