@@ -74,6 +74,43 @@ public sealed class GlViewportControl : OpenGlControlBase
         return true;
     }
 
+    public bool AlignSelectionToCustomPlane(CustomConstructionPlane plane)
+    {
+        var normalized = ConstructionPlaneService.Create(plane.Origin, plane.Normal);
+        var indices = _selectedObjectIndices.OrderBy(index => index).ToArray();
+        if (indices.Length == 0 || indices.Any(index => index < 0 || index >= _sceneObjects.Count || _sceneObjects[index].IsLocked))
+            return false;
+        var projected = indices.Select(index =>
+            (Index: index, Position: ConstructionPlaneService.ProjectPoint(_sceneObjects[index].Transform.Position, normalized)))
+            .ToArray();
+        if (projected.All(item => item.Position == _sceneObjects[item.Index].Transform.Position)) return true;
+        SaveUndoState();
+        foreach (var item in projected)
+            _sceneObjects[item.Index].Transform = _sceneObjects[item.Index].Transform with { Position = item.Position };
+        RebuildSceneMesh();
+        return true;
+    }
+
+    public bool PlaceSelectionOrigin(Vector3 target)
+    {
+        if (!float.IsFinite(target.X) || !float.IsFinite(target.Y) || !float.IsFinite(target.Z))
+            throw new ArgumentOutOfRangeException(nameof(target), "Placement coordinates must be finite.");
+        var indices = _selectedObjectIndices.OrderBy(index => index).ToArray();
+        if (indices.Length == 0 || indices.Any(index => index < 0 || index >= _sceneObjects.Count || _sceneObjects[index].IsLocked))
+            return false;
+        var anchorIndex = indices[0];
+        var delta = target - _sceneObjects[anchorIndex].Transform.Position;
+        if (delta == Vector3.Zero) return true;
+        SaveUndoState();
+        foreach (var index in indices)
+            _sceneObjects[index].Transform = _sceneObjects[index].Transform with
+            {
+                Position = _sceneObjects[index].Transform.Position + delta
+            };
+        RebuildSceneMesh();
+        return true;
+    }
+
     public void ChangeSceneUnit(MeasurementUnit newUnit)
     {
         if (!Enum.IsDefined(newUnit)) throw new ArgumentOutOfRangeException(nameof(newUnit));
