@@ -352,8 +352,11 @@ public partial class MainWindow : Window
         }
         try
         {
-            Viewport.SetConstructionPlacementMode(ConstructionPlaneService.Create(origin, normal));
-            vm.ProjectStatus = "Placement mode active: click the viewport to place the selection on the custom plane.";
+            var activePlane = Viewport.ActiveWorkPlane?.Geometry;
+            Viewport.SetConstructionPlacementMode(activePlane ?? ConstructionPlaneService.Create(origin, normal));
+            vm.ProjectStatus = activePlane is null
+                ? "Placement mode active: click the viewport to place the selection on the custom plane."
+                : $"Placement mode active on work plane '{Viewport.ActiveWorkPlane!.Name}'.";
         }
         catch (Exception ex)
         {
