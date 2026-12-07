@@ -576,6 +576,8 @@ public sealed class GlViewportControl : OpenGlControlBase
         SaveUndoState();
         foreach (var item in _sceneObjects.Where(item => string.Equals(item.GroupName, oldName, StringComparison.Ordinal)))
             item.GroupName = normalized;
+        if (_collapsedGroups.Remove(oldName!))
+            _collapsedGroups.Add(normalized);
         RebuildSceneMesh();
         return true;
     }
@@ -1250,6 +1252,12 @@ public sealed class GlViewportControl : OpenGlControlBase
 
     private void RebuildSceneMesh()
     {
+        var activeGroups = _sceneObjects
+            .Where(item => !string.IsNullOrWhiteSpace(item.GroupName))
+            .Select(item => item.GroupName!)
+            .ToHashSet(StringComparer.Ordinal);
+        _collapsedGroups.IntersectWith(activeGroups);
+
         var data = new List<float>();
         for (var i = 0; i < _sceneObjects.Count; i++)
         {
