@@ -51,6 +51,7 @@ public partial class MainWindowViewModel : ObservableObject
     [ObservableProperty] private string selectedObjectName = "";
 
     [ObservableProperty] private string selectedMeasurementUnit = nameof(MeasurementUnit.Millimeter);
+    [ObservableProperty] private string selectedSceneUnit = nameof(MeasurementUnit.Millimeter);
     [ObservableProperty] private string measurementDimensions = "—";
     [ObservableProperty] private string measurementCenter = "—";
     [ObservableProperty] private string measurementDiagonal = "—";
