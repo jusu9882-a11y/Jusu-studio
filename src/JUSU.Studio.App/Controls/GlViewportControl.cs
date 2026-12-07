@@ -37,6 +37,7 @@ public sealed class GlViewportControl : OpenGlControlBase
     private bool _pointerMoved;
     private bool _distanceMeasureMode;
     private CustomConstructionPlane? _constructionPlacementPlane;
+    private Vector3? _constructionPreviewPoint;
     public bool IsConstructionPlacementMode => _constructionPlacementPlane.HasValue;
     private readonly List<Vector3> _distanceMeasurementPoints = [];
     public IReadOnlyList<string> ObjectNames => _sceneObjects.Select(item => item.Name).ToArray();
@@ -201,6 +202,7 @@ public sealed class GlViewportControl : OpenGlControlBase
         _constructionPlacementPlane = plane is null
             ? null
             : ConstructionPlaneService.Create(plane.Value.Origin, plane.Value.Normal);
+        _constructionPreviewPoint = null;
         RequestNextFrameRendering();
     }
 
@@ -391,6 +393,8 @@ public sealed class GlViewportControl : OpenGlControlBase
             _gl.BindVertexArray(_vao);
         }
 
+        if (_constructionPlacementPlane.HasValue)
+            DrawConstructionPlaneOverlay();
         if (HasSelection)
             DrawTransformGizmo();
         if (_distanceMeasurementPoints.Count > 0)
@@ -423,8 +427,10 @@ public sealed class GlViewportControl : OpenGlControlBase
                 {
                     if (GridSnappingEnabled)
                         point = ConstructionPlaneService.SnapPointToPlaneGrid(point, placementPlane, GridSnapIncrement);
+                    _constructionPreviewPoint = point;
                     if (PlaceSelectionOrigin(point))
                         ConstructionPointPlaced?.Invoke(point);
+                    RequestNextFrameRendering();
                 }
             }
             else if (_distanceMeasureMode)
@@ -450,7 +456,12 @@ public sealed class GlViewportControl : OpenGlControlBase
     protected override void OnPointerMoved(PointerEventArgs e)
     {
         base.OnPointerMoved(e);
-        if (!_dragging) return;
+        if (!_dragging)
+        {
+            if (_constructionPlacementPlane is { } previewPlane)
+                UpdateConstructionPreview(e.GetPosition(this), previewPlane);
+            return;
+        }
         var current = e.GetPosition(this);
         if (_gizmoAxis >= 0)
         {
@@ -466,6 +477,24 @@ public sealed class GlViewportControl : OpenGlControlBase
         if (!_pointerMoved) return;
         _camera.Orbit((float)(current.X - _lastPointer.X), (float)(current.Y - _lastPointer.Y));
         _lastPointer = current;
+        if (_constructionPlacementPlane is { } activePlane)
+            UpdateConstructionPreview(current, activePlane);
+        RequestNextFrameRendering();
+    }
+
+    private void UpdateConstructionPreview(Point pointer, CustomConstructionPlane plane)
+    {
+        if (!TryCreateViewportRay(pointer, out var rayOrigin, out var rayDirection) ||
+            !ConstructionPlaneService.TryIntersectRay(rayOrigin, rayDirection, plane, out var point))
+        {
+            _constructionPreviewPoint = null;
+            RequestNextFrameRendering();
+            return;
+        }
+
+        _constructionPreviewPoint = GridSnappingEnabled
+            ? ConstructionPlaneService.SnapPointToPlaneGrid(point, plane, GridSnapIncrement)
+            : point;
         RequestNextFrameRendering();
     }
 
@@ -1527,6 +1556,58 @@ public sealed class GlViewportControl : OpenGlControlBase
             _gizmoStartPointer = pointer;
         }
         return bestAxis;
+    }
+
+    private void DrawConstructionPlaneOverlay()
+    {
+        if (_gl is null || _constructionPlacementPlane is not { } plane) return;
+        var normalized = ConstructionPlaneService.Create(plane.Origin, plane.Normal);
+        var reference = MathF.Abs(normalized.Normal.Z) < 0.9f ? Vector3.UnitZ : Vector3.UnitY;
+        var tangentU = Vector3.Normalize(Vector3.Cross(reference, normalized.Normal));
+        var tangentV = Vector3.Normalize(Vector3.Cross(normalized.Normal, tangentU));
+        var spacing = Math.Clamp(GridSnapIncrement, 0.001f, 10000f);
+        var halfExtent = spacing * 10f;
+        var vertices = new List<float>(1200);
+
+        for (var i = -10; i <= 10; i++)
+        {
+            var offset = i * spacing;
+            var major = i == 0;
+            var red = major ? 0.95f : 0.28f;
+            var green = major ? 0.62f : 0.36f;
+            var blue = major ? 0.18f : 0.48f;
+            AddGizmoLine(vertices,
+                normalized.Origin + tangentV * offset - tangentU * halfExtent,
+                normalized.Origin + tangentV * offset + tangentU * halfExtent,
+                red, green, blue);
+            AddGizmoLine(vertices,
+                normalized.Origin + tangentU * offset - tangentV * halfExtent,
+                normalized.Origin + tangentU * offset + tangentV * halfExtent,
+                red, green, blue);
+        }
+
+        if (_constructionPreviewPoint is { } preview)
+        {
+            var marker = Math.Clamp(spacing * 0.3f, 0.04f, 0.5f);
+            AddGizmoLine(vertices, preview - tangentU * marker, preview + tangentU * marker, 0.2f, 1f, 0.65f);
+            AddGizmoLine(vertices, preview - tangentV * marker, preview + tangentV * marker, 0.2f, 1f, 0.65f);
+            AddGizmoLine(vertices, preview - normalized.Normal * marker, preview + normalized.Normal * marker, 0.2f, 1f, 0.65f);
+        }
+
+        _gl.BindBuffer(BufferTargetARB.ArrayBuffer, _gizmoVbo);
+        var data = vertices.ToArray();
+        unsafe
+        {
+            fixed (float* pointer = data)
+                _gl.BufferData(BufferTargetARB.ArrayBuffer, (nuint)(data.Length * sizeof(float)), pointer, BufferUsageARB.DynamicDraw);
+        }
+        _gl.Disable(EnableCap.DepthTest);
+        _gl.BindVertexArray(_gizmoVao);
+        _gl.LineWidth(1.5f);
+        _gl.DrawArrays(PrimitiveType.Lines, 0, (uint)(data.Length / 6));
+        _gl.LineWidth(1f);
+        _gl.BindVertexArray(_vao);
+        _gl.Enable(EnableCap.DepthTest);
     }
 
     private void DrawDistanceMeasurementOverlay()
