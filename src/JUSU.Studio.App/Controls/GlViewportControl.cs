@@ -729,18 +729,85 @@ public sealed class GlViewportControl : OpenGlControlBase
     public void DuplicateSelected()
     {
         if (!HasSelection) return;
-        SaveUndoState();
+
+        var groupName = SelectedGroupName;
+        if (!string.IsNullOrWhiteSpace(groupName))
+        {
+            DuplicateSelectedGroup(groupName);
+            return;
+        }
+
         var source = _sceneObjects[_selectedObjectIndex];
+        if (source.IsLocked) return;
+        SaveUndoState();
         var duplicate = new SceneObject(CreateUniqueCopyName(source.Name), source.Mesh)
         {
+            IsHidden = source.IsHidden,
             Transform = source.Transform with
             {
                 Position = source.Transform.Position + new Vector3(0.5f, 0, 0)
             }
         };
-        _sceneObjects.Insert(_selectedObjectIndex + 1, duplicate);
-        _selectedObjectIndex++;
+        var duplicateIndex = _selectedObjectIndex + 1;
+        _sceneObjects.Insert(duplicateIndex, duplicate);
+        _selectedObjectIndex = duplicateIndex;
+        _selectedObjectIndices.Clear();
+        _selectedObjectIndices.Add(duplicateIndex);
         RebuildSceneMesh();
+    }
+
+    public bool DuplicateSelectedGroup(string groupName)
+    {
+        if (string.IsNullOrWhiteSpace(groupName)) return false;
+        var members = _sceneObjects.Select((item, index) => (item, index))
+            .Where(pair => string.Equals(pair.item.GroupName, groupName, StringComparison.Ordinal))
+            .ToArray();
+        if (members.Length == 0) return false;
+        if (members.Any(pair => pair.item.IsLocked))
+            throw new InvalidOperationException("Unlock every object in the group before duplicating it.");
+        if (_sceneObjects.Count + members.Length > 1000)
+            throw new InvalidOperationException("Duplicating this group would exceed the 1,000-object scene limit.");
+
+        var duplicateGroupName = CreateUniqueGroupCopyName(groupName);
+        SaveUndoState();
+        var duplicates = new List<SceneObject>(members.Length);
+        foreach (var (source, _) in members)
+        {
+            duplicates.Add(new SceneObject(CreateUniqueCopyName(source.Name), source.Mesh)
+            {
+                GroupName = duplicateGroupName,
+                IsHidden = source.IsHidden,
+                IsLocked = false,
+                Transform = source.Transform with
+                {
+                    Position = source.Transform.Position + new Vector3(0.5f, 0, 0)
+                }
+            });
+        }
+
+        var firstDuplicateIndex = _sceneObjects.Count;
+        _sceneObjects.AddRange(duplicates);
+        _selectedObjectIndices.Clear();
+        for (var index = firstDuplicateIndex; index < _sceneObjects.Count; index++)
+            _selectedObjectIndices.Add(index);
+        _selectedObjectIndex = firstDuplicateIndex;
+        RebuildSceneMesh();
+        return true;
+    }
+
+    private string CreateUniqueGroupCopyName(string sourceName)
+    {
+        var copyNumber = 1;
+        while (true)
+        {
+            var suffix = copyNumber == 1 ? " Copy" : $" Copy {copyNumber}";
+            var candidate = sourceName + suffix;
+            if (candidate.Length > 80)
+                candidate = sourceName[..Math.Max(1, 80 - suffix.Length)] + suffix;
+            if (!_sceneObjects.Any(item => string.Equals(item.GroupName, candidate, StringComparison.OrdinalIgnoreCase)))
+                return candidate;
+            copyNumber++;
+        }
     }
 
     private string CreateUniqueCopyName(string sourceName)
