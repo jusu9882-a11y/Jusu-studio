@@ -165,6 +165,67 @@ public sealed class MeshFileServiceTests
             MeshQualityAnalyzer.Analyze(mesh, double.NaN));
     }
 
+    [Fact]
+    public void MeshRepairService_RemovesDegenerateTrianglesAndPreservesValidGeometry()
+    {
+        var mesh = new MeshData("Mixed",
+        [
+            Vector3.Zero, Vector3.UnitX, new Vector3(2, 0, 0),
+            Vector3.Zero, Vector3.UnitX, Vector3.UnitY
+        ]);
+
+        var result = MeshRepairService.RemoveInvalidTriangles(mesh);
+
+        Assert.Equal(1, result.RemovedDegenerateTriangleCount);
+        Assert.Equal(0, result.RemovedNonFiniteTriangleCount);
+        Assert.NotNull(result.Mesh);
+        Assert.Equal(3, result.Mesh!.Vertices.Count);
+        Assert.Equal(6, mesh.Vertices.Count);
+    }
+
+    [Fact]
+    public void MeshRepairService_RemovesNonFiniteTriangles()
+    {
+        var mesh = new MeshData("Mixed",
+        [
+            Vector3.Zero, new Vector3(float.NaN, 0, 0), Vector3.UnitY,
+            Vector3.Zero, Vector3.UnitX, Vector3.UnitY
+        ]);
+
+        var result = MeshRepairService.RemoveInvalidTriangles(mesh);
+
+        Assert.Equal(1, result.RemovedNonFiniteTriangleCount);
+        Assert.NotNull(result.Mesh);
+        Assert.Equal(3, result.Mesh!.Vertices.Count);
+        Assert.True(MeshQualityAnalyzer.Analyze(result.Mesh).IsValid);
+    }
+
+    [Fact]
+    public void MeshRepairService_ReturnsNullWhenEveryTriangleIsInvalid()
+    {
+        var mesh = new MeshData("Invalid",
+        [
+            Vector3.Zero, Vector3.UnitX, new Vector3(2, 0, 0)
+        ]);
+
+        var result = MeshRepairService.RemoveInvalidTriangles(mesh);
+
+        Assert.Null(result.Mesh);
+        Assert.Equal(1, result.RemovedTriangleCount);
+        Assert.False(result.HasRemainingGeometry);
+    }
+
+    [Fact]
+    public void MeshRepairService_LeavesValidMeshUnchanged()
+    {
+        var mesh = CreateTriangle();
+
+        var result = MeshRepairService.RemoveInvalidTriangles(mesh.Mesh);
+
+        Assert.Same(mesh.Mesh, result.Mesh);
+        Assert.Equal(0, result.RemovedTriangleCount);
+    }
+
     private static SceneObject CreateTriangle()
     {
         var mesh = new MeshData("Triangle",
