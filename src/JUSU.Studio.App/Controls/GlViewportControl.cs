@@ -507,6 +507,20 @@ public sealed class GlViewportControl : OpenGlControlBase
         RebuildSceneMesh();
     }
 
+    public bool SelectGroupMembers(string groupName)
+    {
+        if (string.IsNullOrWhiteSpace(groupName)) return false;
+        var members = _sceneObjects.Select((item, index) => (item, index))
+            .Where(pair => string.Equals(pair.item.GroupName, groupName, StringComparison.Ordinal))
+            .Select(pair => pair.index).ToArray();
+        if (members.Length == 0) return false;
+        _selectedObjectIndices.Clear();
+        foreach (var index in members) _selectedObjectIndices.Add(index);
+        _selectedObjectIndex = members[0];
+        RebuildSceneMesh();
+        return true;
+    }
+
     public bool GroupSelection(string name)
     {
         var normalized = name?.Trim();
