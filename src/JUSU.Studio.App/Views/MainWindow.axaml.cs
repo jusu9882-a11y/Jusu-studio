@@ -427,8 +427,19 @@ public partial class MainWindow : Window
 
     private void Undo_Click(object? sender, RoutedEventArgs e) { Viewport.Undo(); RefreshObjectSelector(); }
     private void Redo_Click(object? sender, RoutedEventArgs e) { Viewport.Redo(); RefreshObjectSelector(); }
-    private void Duplicate_Click(object? sender, RoutedEventArgs e) { Viewport.DuplicateSelected(); RefreshObjectSelector(); }
-    private void Delete_Click(object? sender, RoutedEventArgs e) { Viewport.DeleteSelected(); RefreshObjectSelector(); }
+    private void Duplicate_Click(object? sender, RoutedEventArgs e)
+    {
+        var message = Viewport.DuplicateSelected();
+        if (DataContext is MainWindowViewModel vm) vm.ProjectStatus = message;
+        RefreshObjectSelector();
+    }
+
+    private void Delete_Click(object? sender, RoutedEventArgs e)
+    {
+        var message = Viewport.DeleteSelected();
+        if (DataContext is MainWindowViewModel vm) vm.ProjectStatus = message;
+        RefreshObjectSelector();
+    }
 
     private void AddCube_Click(object? sender, RoutedEventArgs e) { Viewport.AddCube(); RefreshObjectSelector(); }
     private void AddSphere_Click(object? sender, RoutedEventArgs e) { Viewport.AddSphere(); RefreshObjectSelector(); }
