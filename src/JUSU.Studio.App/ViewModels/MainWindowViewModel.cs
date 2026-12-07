@@ -43,6 +43,7 @@ public partial class MainWindowViewModel : ObservableObject
     private string bedTemperature = "60";
 
     [ObservableProperty] private string selectedObjectName = "";
+    [ObservableProperty] private string groupName = "Group 1";
 
     [ObservableProperty] private string positionX = "0";
     [ObservableProperty] private string positionY = "0";
