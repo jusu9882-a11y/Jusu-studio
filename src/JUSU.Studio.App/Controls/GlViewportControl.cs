@@ -35,6 +35,8 @@ public sealed class GlViewportControl : OpenGlControlBase
     private readonly HashSet<string> _collapsedGroups = new(StringComparer.Ordinal);
     private Point _pointerDown;
     private bool _pointerMoved;
+    private bool _distanceMeasureMode;
+    private readonly List<Vector3> _distanceMeasurementPoints = [];
     public IReadOnlyList<string> ObjectNames => _sceneObjects.Select(item => item.Name).ToArray();
     public IReadOnlyList<SceneObject> SceneObjects => _sceneObjects.ToArray();
     public IReadOnlyList<string> HierarchyRows
@@ -96,6 +98,18 @@ public sealed class GlViewportControl : OpenGlControlBase
         SceneChanged?.Invoke(this, EventArgs.Empty);
         return true;
     }
+    public bool IsDistanceMeasureMode => _distanceMeasureMode;
+    public IReadOnlyList<Vector3> DistanceMeasurementPoints => _distanceMeasurementPoints.ToArray();
+    public event EventHandler? DistanceMeasurementChanged;
+
+    public void SetDistanceMeasureMode(bool enabled)
+    {
+        _distanceMeasureMode = enabled;
+        _distanceMeasurementPoints.Clear();
+        DistanceMeasurementChanged?.Invoke(this, EventArgs.Empty);
+        RequestNextFrameRendering();
+    }
+
     public int ObjectCount => _sceneObjects.Count;
     public int VertexCount => _sceneObjects.Sum(item => item.Mesh.Vertices.Count);
     public int TriangleCount => VertexCount / 3;
@@ -297,7 +311,22 @@ public sealed class GlViewportControl : OpenGlControlBase
     {
         base.OnPointerReleased(e);
         if (_dragging && !_pointerMoved && _gizmoAxis < 0)
-            TrySelectAt(e.GetPosition(this), e.KeyModifiers.HasFlag(KeyModifiers.Control), e.KeyModifiers.HasFlag(KeyModifiers.Shift));
+        {
+            if (_distanceMeasureMode)
+            {
+                if (TryPickNearestVertex(e.GetPosition(this), out var point))
+                {
+                    if (_distanceMeasurementPoints.Count == 2)
+                        _distanceMeasurementPoints.Clear();
+                    _distanceMeasurementPoints.Add(point);
+                    DistanceMeasurementChanged?.Invoke(this, EventArgs.Empty);
+                }
+            }
+            else
+            {
+                TrySelectAt(e.GetPosition(this), e.KeyModifiers.HasFlag(KeyModifiers.Control), e.KeyModifiers.HasFlag(KeyModifiers.Shift));
+            }
+        }
         _dragging = false;
         _gizmoAxis = -1;
         e.Pointer.Capture(null);
@@ -1046,6 +1075,62 @@ public sealed class GlViewportControl : OpenGlControlBase
     }
 
     private bool HasSelection => _selectedObjectIndex >= 0 && _selectedObjectIndex < _sceneObjects.Count;
+
+
+    private bool TryPickNearestVertex(Point pointer, out Vector3 pickedPoint)
+    {
+        pickedPoint = default;
+        if (_sceneObjects.Count == 0) return false;
+
+        var width = Math.Max(1d, Bounds.Width);
+        var height = Math.Max(1d, Bounds.Height);
+        var aspect = (float)(width / height);
+        var bestScreenDistance = 18d * 18d;
+        var bestDepth = float.PositiveInfinity;
+        var found = false;
+
+        foreach (var item in _sceneObjects)
+        {
+            if (item.IsHidden) continue;
+            var matrix = item.Transform.ToMatrix();
+            foreach (var vertex in item.Mesh.Vertices)
+            {
+                var world = Vector3.Transform(vertex, matrix);
+                if (!float.IsFinite(world.X) || !float.IsFinite(world.Y) || !float.IsFinite(world.Z))
+                    continue;
+
+                var relative = world - _camera.Target;
+                var cy = MathF.Cos(_camera.Yaw);
+                var sy = MathF.Sin(_camera.Yaw);
+                var cp = MathF.Cos(_camera.Pitch);
+                var sp = MathF.Sin(_camera.Pitch);
+                var yawX = relative.X * cy - relative.Z * sy;
+                var yawZ = relative.X * sy + relative.Z * cy;
+                var rotatedY = relative.Y * cp - yawZ * sp;
+                var rotatedZ = relative.Y * sp + yawZ * cp;
+                var depth = rotatedZ + _camera.Distance;
+                if (depth <= 0.1f || depth > 40.1f) continue;
+
+                var screenX = (yawX / (aspect * depth) + 1f) * 0.5f * width;
+                var screenY = (1f - rotatedY / depth) * 0.5f * height;
+                var dx = screenX - pointer.X;
+                var dy = screenY - pointer.Y;
+                var screenDistance = dx * dx + dy * dy;
+                if (screenDistance > bestScreenDistance) continue;
+
+                if (screenDistance < bestScreenDistance ||
+                    (Math.Abs(screenDistance - bestScreenDistance) < 0.001d && depth < bestDepth))
+                {
+                    bestScreenDistance = screenDistance;
+                    bestDepth = depth;
+                    pickedPoint = world;
+                    found = true;
+                }
+            }
+        }
+
+        return found;
+    }
 
     private void TrySelectAt(Point pointer, bool toggle, bool extend)
     {
