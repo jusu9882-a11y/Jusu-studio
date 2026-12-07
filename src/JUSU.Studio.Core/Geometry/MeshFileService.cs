@@ -9,16 +9,26 @@ namespace JUSU.Studio.Core.Geometry;
 public static class MeshFileService
 {
     private const int MaximumTriangles = 2_000_000;
+    private const long MaximumFileBytes = 256L * 1024 * 1024;
 
     public static async Task<IReadOnlyList<SceneObject>> ImportAsync(
         Stream source, string fileName, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(source);
+        ArgumentException.ThrowIfNullOrWhiteSpace(fileName);
+        if (!source.CanRead) throw new ArgumentException("The source stream must be readable.", nameof(source));
         var extension = Path.GetExtension(fileName).ToLowerInvariant();
         using var memory = new MemoryStream();
-        await source.CopyToAsync(memory, cancellationToken);
+        var buffer = new byte[81920];
+        while (true)
+        {
+            var read = await source.ReadAsync(buffer.AsMemory(), cancellationToken);
+            if (read == 0) break;
+            if (memory.Length + read > MaximumFileBytes)
+                throw new InvalidDataException("Mesh files larger than 256 MB are not supported.");
+            await memory.WriteAsync(buffer.AsMemory(0, read), cancellationToken);
+        }
         if (memory.Length == 0) throw new InvalidDataException("The mesh file is empty.");
-        if (memory.Length > 256L * 1024 * 1024) throw new InvalidDataException("Mesh files larger than 256 MB are not supported.");
         var bytes = memory.ToArray();
         return extension switch
         {
