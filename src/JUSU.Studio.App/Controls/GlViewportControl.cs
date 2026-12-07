@@ -778,14 +778,13 @@ public sealed class GlViewportControl : OpenGlControlBase
     public void DeleteSelected()
     {
         if (!HasSelection) return;
-        var removable = _selectedObjectIndices.Where(index => index >= 0 && index < _sceneObjects.Count && !_sceneObjects[index].IsLocked).ToArray();
-        if (removable.Length == 0 && _sceneObjects[_selectedObjectIndex].IsLocked) return;
+        var targets = GetGizmoTargetIndices();
+        if (targets.Length == 0 || targets.Any(index => _sceneObjects[index].IsLocked)) return;
+
         SaveUndoState();
-        var removeIndices = removable.OrderByDescending(index => index).ToArray();
-        if (removeIndices.Length == 0) removeIndices = [_selectedObjectIndex];
-        foreach (var index in removeIndices)
-            if (index >= 0 && index < _sceneObjects.Count) _sceneObjects.RemoveAt(index);
-        _selectedObjectIndex = _sceneObjects.Count == 0 ? -1 : Math.Min(_selectedObjectIndex, _sceneObjects.Count - 1);
+        foreach (var index in targets.OrderByDescending(index => index))
+            _sceneObjects.RemoveAt(index);
+        _selectedObjectIndex = _sceneObjects.Count == 0 ? -1 : Math.Min(targets.Min(), _sceneObjects.Count - 1);
         _selectedObjectIndices.Clear();
         if (_selectedObjectIndex >= 0) _selectedObjectIndices.Add(_selectedObjectIndex);
         RebuildSceneMesh();
