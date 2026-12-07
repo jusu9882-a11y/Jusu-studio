@@ -106,6 +106,28 @@ public partial class MainWindow : Window
         RefreshObjectSelector();
     }
 
+    private void DuplicateGroup_Click(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is not MainWindowViewModel vm) return;
+        var groupName = Viewport.SelectedGroupName;
+        if (string.IsNullOrWhiteSpace(groupName))
+        {
+            vm.ProjectStatus = "Select an object in a group first.";
+            return;
+        }
+        try
+        {
+            vm.ProjectStatus = Viewport.DuplicateSelectedGroup(groupName)
+                ? $"Duplicated '{groupName}' as a new group. All copied objects are selected."
+                : "The selected group could not be duplicated.";
+            RefreshObjectSelector();
+        }
+        catch (InvalidOperationException ex)
+        {
+            vm.ProjectStatus = ex.Message;
+        }
+    }
+
     private void CreateGroup_Click(object? sender, RoutedEventArgs e)
     {
         if (DataContext is not MainWindowViewModel vm) return;
