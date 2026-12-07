@@ -198,8 +198,22 @@ public partial class MainWindow : Window
             vm.ProjectStatus = "Scale values must be greater than 0 and no more than 20.";
             return;
         }
-        Viewport.SetSelectedTransform(new SceneTransform { Position = position, RotationDegrees = rotation, Scale = scale });
-        vm.ProjectStatus = "Transform applied to selected object.";
+        try
+        {
+            var applied = Viewport.SetSelectionTransform(new SceneTransform
+            {
+                Position = position,
+                RotationDegrees = rotation,
+                Scale = scale
+            });
+            vm.ProjectStatus = applied
+                ? $"Transform applied to {Viewport.SelectionCount} selected object(s), including selected group members."
+                : "The selection contains a locked object, or no editable objects are selected.";
+        }
+        catch (ArgumentOutOfRangeException ex)
+        {
+            vm.ProjectStatus = ex.Message;
+        }
     }
 
     private void ApplyGroupTransform_Click(object? sender, RoutedEventArgs e)
