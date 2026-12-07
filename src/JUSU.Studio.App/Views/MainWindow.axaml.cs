@@ -55,7 +55,6 @@ public partial class MainWindow : Window
         var hierarchyIndices = Viewport.HierarchyRowObjectIndices;
         var selectedRow = hierarchyIndices.ToList().FindIndex(index => index == Viewport.SelectedObjectIndex);
         HierarchyList.SelectedIndex = selectedRow;
-        HierarchyList.SelectedIndex = Viewport.SelectedObjectIndex;
         HierarchyCount.Text = $"{Viewport.ObjectCount} OBJECT{(Viewport.ObjectCount == 1 ? "" : "S")}  ·  {Viewport.SelectionCount} SELECTED  ·  {Viewport.TriangleCount:N0} TRIANGLES  ·  {Viewport.VertexCount:N0} VERTICES";
         _refreshingSceneUi = false;
         SyncTransformInspector();
