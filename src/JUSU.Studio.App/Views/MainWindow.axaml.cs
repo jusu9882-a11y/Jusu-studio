@@ -251,6 +251,12 @@ public partial class MainWindow : Window
             vm.ProjectStatus = "Select an object before starting viewport placement.";
             return;
         }
+        var selectedObjects = Viewport.SelectedObjectIndices.Select(index => Viewport.SceneObjects[index]).ToArray();
+        if (selectedObjects.Any(item => item.IsLocked))
+        {
+            vm.ProjectStatus = "Unlock the selected objects before starting viewport placement.";
+            return;
+        }
         if (!TryReadVector(vm.CustomPlaneOriginX, vm.CustomPlaneOriginY, vm.CustomPlaneOriginZ, out var origin) ||
             !TryReadVector(vm.CustomPlaneNormalX, vm.CustomPlaneNormalY, vm.CustomPlaneNormalZ, out var normal))
         {
