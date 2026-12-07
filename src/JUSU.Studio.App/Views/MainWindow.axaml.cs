@@ -50,7 +50,11 @@ public partial class MainWindow : Window
     {
         _refreshingSceneUi = true;
         if (DataContext is MainWindowViewModel vm)
+        {
             vm.SelectedSceneUnit = Viewport.SceneUnit.ToString();
+            vm.GridSnappingEnabled = Viewport.GridSnappingEnabled;
+            vm.SelectedGridSnapIncrement = Viewport.GridSnapIncrement.ToString("0.###", CultureInfo.InvariantCulture);
+        }
         var names = Viewport.ObjectNames;
         ObjectSelector.ItemsSource = names;
         ObjectSelector.SelectedIndex = Viewport.SelectedObjectIndex;
@@ -191,6 +195,31 @@ public partial class MainWindow : Window
             vm.ProjectStatus = $"Could not change scene unit: {ex.Message}";
             vm.SelectedSceneUnit = Viewport.SceneUnit.ToString();
         }
+    }
+
+    private void GridSnap_Changed(object? sender, RoutedEventArgs e)
+    {
+        if (_refreshingSceneUi || DataContext is not MainWindowViewModel vm) return;
+        Viewport.GridSnappingEnabled = vm.GridSnappingEnabled;
+        vm.ProjectStatus = Viewport.GridSnappingEnabled
+            ? $"Grid snapping enabled at {Viewport.GridSnapIncrement:0.###} {UnitSuffix(Viewport.SceneUnit)}."
+            : "Grid snapping disabled.";
+    }
+
+    private void GridSnapIncrement_SelectionChanged(object? sender, SelectionChangedEventArgs e)
+    {
+        if (_refreshingSceneUi || DataContext is not MainWindowViewModel vm) return;
+        if (!float.TryParse(vm.SelectedGridSnapIncrement, NumberStyles.Float,
+                CultureInfo.InvariantCulture, out var increment) ||
+            !float.IsFinite(increment) || increment <= 0f)
+        {
+            vm.ProjectStatus = "Grid increment must be a positive finite number.";
+            vm.SelectedGridSnapIncrement = Viewport.GridSnapIncrement.ToString("0.###", CultureInfo.InvariantCulture);
+            return;
+        }
+
+        Viewport.GridSnapIncrement = increment;
+        vm.ProjectStatus = $"Grid snap increment set to {increment:0.###} {UnitSuffix(Viewport.SceneUnit)}.";
     }
 
     private void MeasurementUnit_SelectionChanged(object? sender, SelectionChangedEventArgs e)
