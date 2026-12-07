@@ -481,6 +481,12 @@ public partial class MainWindow : Window
         RefreshObjectSelector();
     }
 
+    private void InspectTopology_Click(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is MainWindowViewModel vm)
+            vm.ProjectStatus = Viewport.InspectSelectedTopology();
+    }
+
     private void RepairMesh_Click(object? sender, RoutedEventArgs e)
     {
         var message = Viewport.RepairSelectedMeshes();
