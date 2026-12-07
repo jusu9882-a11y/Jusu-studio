@@ -41,7 +41,7 @@ public static class GCodeAnalyzer
             if (words.Length == 0) continue;
 
             if (!TryReadWord(words[0], out var commandLetter, out var commandValue) ||
-                commandLetter is not ('G' or 'M' or 'T'))
+                !double.IsFinite(commandValue) || commandLetter is not ('G' or 'M' or 'T'))
             {
                 issues.Add(new GCodeAnalysisIssue(lineNumber, "invalid-command",
                     "The first word must be a G, M, or T command with a numeric code."));
