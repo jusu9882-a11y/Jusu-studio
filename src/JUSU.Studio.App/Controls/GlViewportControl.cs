@@ -28,6 +28,8 @@ public sealed class GlViewportControl : OpenGlControlBase
     private int _meshVertexCount;
     private float[]? _pendingMesh;
     private readonly List<SceneObject> _sceneObjects = [];
+    private readonly List<ConstructionWorkPlane> _workPlanes = [];
+    private string? _activeWorkPlaneId;
     private readonly Stack<EditorState> _undo = new();
     private readonly Stack<EditorState> _redo = new();
     private int _selectedObjectIndex = -1;
@@ -42,6 +44,9 @@ public sealed class GlViewportControl : OpenGlControlBase
     private readonly List<Vector3> _distanceMeasurementPoints = [];
     public IReadOnlyList<string> ObjectNames => _sceneObjects.Select(item => item.Name).ToArray();
     public IReadOnlyList<SceneObject> SceneObjects => _sceneObjects.ToArray();
+    public IReadOnlyList<ConstructionWorkPlane> WorkPlanes => _workPlanes.ToArray();
+    public string? ActiveWorkPlaneId => _activeWorkPlaneId;
+    public ConstructionWorkPlane? ActiveWorkPlane => _workPlanes.FirstOrDefault(item => item.Id == _activeWorkPlaneId);
     public MeasurementUnit SceneUnit { get; private set; } = MeasurementUnit.Millimeter;
     public bool GridSnappingEnabled { get; set; }
     private float _gridSnapIncrement = 1f;
@@ -206,6 +211,77 @@ public sealed class GlViewportControl : OpenGlControlBase
         RequestNextFrameRendering();
     }
 
+    public ConstructionWorkPlane CreateWorkPlane(string name, Vector3 origin, Vector3 normal)
+    {
+        var plane = new ConstructionWorkPlane(Guid.NewGuid().ToString("N"), name, origin, normal).Validate();
+        if (_workPlanes.Count >= 64) throw new InvalidOperationException("A project can contain at most 64 work planes.");
+        if (_workPlanes.Any(item => string.Equals(item.Name, plane.Name, StringComparison.OrdinalIgnoreCase)))
+            throw new ArgumentException("A work plane with that name already exists.", nameof(name));
+        SaveUndoState();
+        _workPlanes.Add(plane);
+        _activeWorkPlaneId ??= plane.Id;
+        SceneChanged?.Invoke(this, EventArgs.Empty);
+        RequestNextFrameRendering();
+        return plane;
+    }
+
+    public bool RenameWorkPlane(string id, string name)
+    {
+        var index = _workPlanes.FindIndex(item => item.Id == id);
+        if (index < 0) return false;
+        if (string.IsNullOrWhiteSpace(name) || name.Length > 80)
+            throw new ArgumentException("A work plane name must contain 1–80 characters.", nameof(name));
+        if (_workPlanes.Where((_, i) => i != index).Any(item =>
+            string.Equals(item.Name, name.Trim(), StringComparison.OrdinalIgnoreCase)))
+            throw new ArgumentException("A work plane with that name already exists.", nameof(name));
+        SaveUndoState();
+        _workPlanes[index] = _workPlanes[index] with { Name = name.Trim() };
+        SceneChanged?.Invoke(this, EventArgs.Empty);
+        return true;
+    }
+
+    public bool SetWorkPlaneVisibility(string id, bool visible)
+    {
+        var index = _workPlanes.FindIndex(item => item.Id == id);
+        if (index < 0) return false;
+        if (_workPlanes[index].IsVisible == visible) return true;
+        SaveUndoState();
+        _workPlanes[index] = _workPlanes[index] with { IsVisible = visible };
+        SceneChanged?.Invoke(this, EventArgs.Empty);
+        RequestNextFrameRendering();
+        return true;
+    }
+
+    public bool ActivateWorkPlane(string id)
+    {
+        var plane = _workPlanes.FirstOrDefault(item => item.Id == id);
+        if (plane is null) return false;
+        if (!plane.IsVisible) throw new InvalidOperationException("Show a hidden work plane before activating it.");
+        if (_activeWorkPlaneId == id) return true;
+        SaveUndoState();
+        _activeWorkPlaneId = id;
+        _constructionPreviewPoint = null;
+        SceneChanged?.Invoke(this, EventArgs.Empty);
+        RequestNextFrameRendering();
+        return true;
+    }
+
+    public bool DeleteWorkPlane(string id)
+    {
+        var index = _workPlanes.FindIndex(item => item.Id == id);
+        if (index < 0) return false;
+        SaveUndoState();
+        _workPlanes.RemoveAt(index);
+        if (_activeWorkPlaneId == id)
+            _activeWorkPlaneId = _workPlanes.FirstOrDefault(item => item.IsVisible)?.Id;
+        _constructionPreviewPoint = null;
+        if (_constructionPlacementPlane is not null)
+            _constructionPlacementPlane = ActiveWorkPlane?.Geometry;
+        SceneChanged?.Invoke(this, EventArgs.Empty);
+        RequestNextFrameRendering();
+        return true;
+    }
+
     public void SetDistanceMeasureMode(bool enabled)
     {
         _distanceMeasureMode = enabled;
@@ -245,7 +321,7 @@ public sealed class GlViewportControl : OpenGlControlBase
     private readonly OrbitCamera _camera = new();
 
     private sealed record ObjectState(string Name, string? GroupName, bool IsHidden, bool IsLocked, MeshData Mesh, SceneTransform Transform);
-    private sealed record EditorState(ObjectState[] Objects, int SelectedIndex, int[] SelectedIndices, string[] CollapsedGroups, MeasurementUnit SceneUnit);
+    private sealed record EditorState(ObjectState[] Objects, int SelectedIndex, int[] SelectedIndices, string[] CollapsedGroups, MeasurementUnit SceneUnit, ConstructionWorkPlane[] WorkPlanes, string? ActiveWorkPlaneId);
 
     private static readonly float[] GridVertices = BuildGridVertices();
 
@@ -393,7 +469,7 @@ public sealed class GlViewportControl : OpenGlControlBase
             _gl.BindVertexArray(_vao);
         }
 
-        if (_constructionPlacementPlane.HasValue)
+        if (_constructionPlacementPlane.HasValue || ActiveWorkPlane is { IsVisible: true })
             DrawConstructionPlaneOverlay();
         if (HasSelection)
             DrawTransformGizmo();
@@ -604,7 +680,7 @@ public sealed class GlViewportControl : OpenGlControlBase
     }
 
     public Task SaveProjectAsync(Stream destination, CancellationToken cancellationToken = default) =>
-        SceneProjectSerializer.SaveAsync(destination, _sceneObjects, SceneUnit, cancellationToken);
+        SceneProjectSerializer.SaveAsync(destination, _sceneObjects, SceneUnit, _workPlanes, _activeWorkPlaneId, cancellationToken);
 
     public async Task LoadProjectAsync(Stream source, CancellationToken cancellationToken = default)
     {
@@ -613,6 +689,11 @@ public sealed class GlViewportControl : OpenGlControlBase
         _sceneObjects.Clear();
         _sceneObjects.AddRange(project.Objects);
         SceneUnit = project.SceneUnit;
+        _workPlanes.Clear();
+        _workPlanes.AddRange(project.WorkPlanes);
+        _activeWorkPlaneId = project.ActiveWorkPlaneId;
+        _constructionPlacementPlane = null;
+        _constructionPreviewPoint = null;
         _selectedObjectIndex = _sceneObjects.Count == 0 ? -1 : 0;
         _selectedObjectIndices.Clear();
         if (_selectedObjectIndex >= 0) _selectedObjectIndices.Add(_selectedObjectIndex);
@@ -1234,7 +1315,7 @@ public sealed class GlViewportControl : OpenGlControlBase
 
     private EditorState CaptureState() =>
         new(_sceneObjects.Select(item => new ObjectState(item.Name, item.GroupName, item.IsHidden, item.IsLocked, item.Mesh, item.Transform)).ToArray(),
-            _selectedObjectIndex, _selectedObjectIndices.ToArray(), _collapsedGroups.ToArray(), SceneUnit);
+            _selectedObjectIndex, _selectedObjectIndices.ToArray(), _collapsedGroups.ToArray(), SceneUnit, _workPlanes.ToArray(), _activeWorkPlaneId);
 
     private void RestoreState(EditorState state)
     {
@@ -1242,6 +1323,9 @@ public sealed class GlViewportControl : OpenGlControlBase
         foreach (var item in state.Objects)
             _sceneObjects.Add(new SceneObject(item.Name, item.Mesh) { GroupName = item.GroupName, IsHidden = item.IsHidden, IsLocked = item.IsLocked, Transform = item.Transform });
         SceneUnit = state.SceneUnit;
+        _workPlanes.Clear();
+        _workPlanes.AddRange(state.WorkPlanes);
+        _activeWorkPlaneId = state.ActiveWorkPlaneId;
         _selectedObjectIndex = state.SelectedIndex;
         _selectedObjectIndices.Clear();
         foreach (var index in state.SelectedIndices)
@@ -1560,7 +1644,9 @@ public sealed class GlViewportControl : OpenGlControlBase
 
     private void DrawConstructionPlaneOverlay()
     {
-        if (_gl is null || _constructionPlacementPlane is not { } plane) return;
+        if (_gl is null) return;
+        var sourcePlane = _constructionPlacementPlane ?? ActiveWorkPlane?.Geometry;
+        if (sourcePlane is not { } plane) return;
         var normalized = ConstructionPlaneService.Create(plane.Origin, plane.Normal);
         var reference = MathF.Abs(normalized.Normal.Z) < 0.9f ? Vector3.UnitZ : Vector3.UnitY;
         var tangentU = Vector3.Normalize(Vector3.Cross(reference, normalized.Normal));
@@ -1586,7 +1672,7 @@ public sealed class GlViewportControl : OpenGlControlBase
                 red, green, blue);
         }
 
-        if (_constructionPreviewPoint is { } preview)
+        if (IsConstructionPlacementMode && _constructionPreviewPoint is { } preview)
         {
             var marker = Math.Clamp(spacing * 0.3f, 0.04f, 0.5f);
             AddGizmoLine(vertices, preview - tangentU * marker, preview + tangentU * marker, 0.2f, 1f, 0.65f);
