@@ -36,4 +36,49 @@ public sealed class ConstructionPlaneServiceTests
         Assert.Throws<ArgumentOutOfRangeException>(() =>
             ConstructionPlaneService.ProjectPoint(Vector3.Zero, ConstructionPlane.XY, float.PositiveInfinity));
     }
+    [Fact]
+    public void Create_NormalizesArbitraryPlaneNormal()
+    {
+        var plane = ConstructionPlaneService.Create(new Vector3(1, 2, 3), new Vector3(0, 0, 5));
+        Assert.Equal(Vector3.UnitZ, plane.Normal);
+        Assert.Equal(new Vector3(1, 2, 3), plane.Origin);
+    }
+
+    [Fact]
+    public void CreateFromThreePoints_CreatesPlaneThroughPoints()
+    {
+        var plane = ConstructionPlaneService.CreateFromThreePoints(
+            Vector3.Zero, Vector3.UnitX, Vector3.UnitY);
+        Assert.Equal(Vector3.UnitZ, plane.Normal);
+        Assert.Equal(Vector3.Zero, ConstructionPlaneService.ProjectPoint(new Vector3(2, 3, 4), plane) with { Z = 0 });
+        Assert.Equal(0f, ConstructionPlaneService.ProjectPoint(new Vector3(2, 3, 4), plane).Z);
+    }
+
+    [Fact]
+    public void Create_RejectsZeroNormalAndCollinearPoints()
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            ConstructionPlaneService.Create(Vector3.Zero, Vector3.Zero));
+        Assert.Throws<ArgumentException>(() =>
+            ConstructionPlaneService.CreateFromThreePoints(Vector3.Zero, Vector3.UnitX, Vector3.UnitX * 2));
+    }
+
+    [Fact]
+    public void ProjectPoint_ProjectsOntoArbitraryPlane()
+    {
+        var plane = ConstructionPlaneService.Create(new Vector3(0, 0, 2), Vector3.UnitZ);
+        Assert.Equal(new Vector3(3, 4, 2),
+            ConstructionPlaneService.ProjectPoint(new Vector3(3, 4, 9), plane));
+    }
+
+    [Fact]
+    public void TryIntersectRay_ReturnsPlaneHitAndRejectsParallelOrBehindRays()
+    {
+        var plane = ConstructionPlaneService.Create(new Vector3(0, 0, 5), Vector3.UnitZ);
+        Assert.True(ConstructionPlaneService.TryIntersectRay(Vector3.Zero, Vector3.UnitZ, plane, out var hit));
+        Assert.Equal(new Vector3(0, 0, 5), hit);
+        Assert.False(ConstructionPlaneService.TryIntersectRay(Vector3.Zero, Vector3.UnitX, plane, out _));
+        Assert.False(ConstructionPlaneService.TryIntersectRay(new Vector3(0, 0, 10), Vector3.UnitZ, plane, out _));
+    }
+
 }
