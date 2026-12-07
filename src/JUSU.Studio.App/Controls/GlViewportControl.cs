@@ -53,6 +53,27 @@ public sealed class GlViewportControl : OpenGlControlBase
         }
     }
 
+    public bool AlignSelectionToConstructionPlane(ConstructionPlane plane, float offset)
+    {
+        if (!Enum.IsDefined(plane)) throw new ArgumentOutOfRangeException(nameof(plane));
+        if (!float.IsFinite(offset)) throw new ArgumentOutOfRangeException(nameof(offset));
+        var indices = _selectedObjectIndices.OrderBy(index => index).ToArray();
+        if (indices.Length == 0 || indices.Any(index => index < 0 || index >= _sceneObjects.Count || _sceneObjects[index].IsLocked))
+            return false;
+
+        var projected = indices.Select(index =>
+            (Index: index, Position: ConstructionPlaneService.ProjectPoint(_sceneObjects[index].Transform.Position, plane, offset)))
+            .ToArray();
+        if (projected.All(item => item.Position == _sceneObjects[item.Index].Transform.Position))
+            return true;
+
+        SaveUndoState();
+        foreach (var item in projected)
+            _sceneObjects[item.Index].Transform = _sceneObjects[item.Index].Transform with { Position = item.Position };
+        RebuildSceneMesh();
+        return true;
+    }
+
     public void ChangeSceneUnit(MeasurementUnit newUnit)
     {
         if (!Enum.IsDefined(newUnit)) throw new ArgumentOutOfRangeException(nameof(newUnit));
