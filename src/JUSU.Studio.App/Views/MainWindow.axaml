@@ -151,6 +151,32 @@
                   <Button Content="Align Selection to Plane" Click="AlignSelectionToPlane_Click" />
                   <TextBlock Text="Projects selected object origins onto XY, XZ or YZ while preserving the other two coordinates. Locked objects cannot be moved." Foreground="#7E899D" FontSize="10" TextWrapping="Wrap" />
                   <Separator Margin="0,6" />
+                  <TextBlock Text="CUSTOM CONSTRUCTION PLANE" Foreground="#AAB3C5" FontSize="11" FontWeight="Bold" />
+                  <TextBlock Text="Origin X, Y, Z (project units)" Foreground="#929DB2" FontSize="10" />
+                  <Grid ColumnDefinitions="*,*,*" ColumnSpacing="4">
+                    <TextBox Grid.Column="0" Text="{Binding CustomPlaneOriginX, Mode=TwoWay}" Watermark="X" />
+                    <TextBox Grid.Column="1" Text="{Binding CustomPlaneOriginY, Mode=TwoWay}" Watermark="Y" />
+                    <TextBox Grid.Column="2" Text="{Binding CustomPlaneOriginZ, Mode=TwoWay}" Watermark="Z" />
+                  </Grid>
+                  <TextBlock Text="Normal X, Y, Z" Foreground="#929DB2" FontSize="10" />
+                  <Grid ColumnDefinitions="*,*,*" ColumnSpacing="4">
+                    <TextBox Grid.Column="0" Text="{Binding CustomPlaneNormalX, Mode=TwoWay}" Watermark="X" />
+                    <TextBox Grid.Column="1" Text="{Binding CustomPlaneNormalY, Mode=TwoWay}" Watermark="Y" />
+                    <TextBox Grid.Column="2" Text="{Binding CustomPlaneNormalZ, Mode=TwoWay}" Watermark="Z" />
+                  </Grid>
+                  <Button Content="Align Selection to Custom Plane" Click="AlignSelectionToCustomPlane_Click" />
+                  <TextBlock Text="The normal defines the plane orientation. A zero normal is invalid." Foreground="#7E899D" FontSize="10" TextWrapping="Wrap" />
+                  <Separator Margin="0,6" />
+                  <TextBlock Text="POINT-BASED PLACEMENT" Foreground="#AAB3C5" FontSize="11" FontWeight="Bold" />
+                  <TextBlock Text="Target origin X, Y, Z (project units)" Foreground="#929DB2" FontSize="10" />
+                  <Grid ColumnDefinitions="*,*,*" ColumnSpacing="4">
+                    <TextBox Grid.Column="0" Text="{Binding PlacementX, Mode=TwoWay}" Watermark="X" />
+                    <TextBox Grid.Column="1" Text="{Binding PlacementY, Mode=TwoWay}" Watermark="Y" />
+                    <TextBox Grid.Column="2" Text="{Binding PlacementZ, Mode=TwoWay}" Watermark="Z" />
+                  </Grid>
+                  <Button Content="Place Selection at Coordinates" Click="PlaceSelectionAtCoordinates_Click" />
+                  <TextBlock Text="Moves the selected set so its first selected object's origin reaches the target; relative spacing is preserved." Foreground="#7E899D" FontSize="10" TextWrapping="Wrap" />
+                  <Separator Margin="0,6" />
                   <TextBlock Text="MEASUREMENTS" Foreground="#AAB3C5" FontSize="11" FontWeight="Bold" />
                   <TextBlock Text="Project scene unit (changing this converts the model without changing its physical size)" Foreground="#929DB2" FontSize="10" TextWrapping="Wrap" />
                   <ComboBox ItemsSource="{Binding MeasurementUnits}" SelectedItem="{Binding SelectedSceneUnit, Mode=TwoWay}" SelectionChanged="SceneUnit_SelectionChanged" />
