@@ -405,7 +405,7 @@ public sealed class GlViewportControl : OpenGlControlBase
             _dragging = true;
             _pointerMoved = false;
             _pointerDown = _lastPointer = e.GetPosition(this);
-            _gizmoAxis = _distanceMeasureMode ? -1 : TryBeginGizmoDrag(_pointerDown);
+            _gizmoAxis = (_distanceMeasureMode || IsConstructionPlacementMode) ? -1 : TryBeginGizmoDrag(_pointerDown);
             e.Pointer.Capture(this);
             e.Handled = true;
         }
