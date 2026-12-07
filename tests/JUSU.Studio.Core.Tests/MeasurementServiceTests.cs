@@ -101,6 +101,15 @@ public sealed class MeasurementServiceTests
         Assert.Equal(1f, distance, 5);
     }
 
+    [Theory]
+    [InlineData(1f, MeasurementUnit.Inch, MeasurementUnit.Millimeter, 25.4f)]
+    [InlineData(1f, MeasurementUnit.Foot, MeasurementUnit.Millimeter, 304.8f)]
+    [InlineData(1000f, MeasurementUnit.Millimeter, MeasurementUnit.Meter, 1f)]
+    public void Convert_ConvertsBetweenProjectAndDisplayUnits(float value, MeasurementUnit from, MeasurementUnit to, float expected)
+    {
+        Assert.Equal(expected, MeasurementService.Convert(value, from, to), 4);
+    }
+
     [Fact]
     public void Convert_RejectsNonFiniteValue()
     {
