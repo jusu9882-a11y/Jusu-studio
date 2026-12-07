@@ -2,6 +2,8 @@ using System.Numerics;
 
 namespace JUSU.Studio.Core.Geometry;
 
+public enum ConstructionPlane { XY, XZ, YZ }
+
 public readonly record struct CustomConstructionPlane(Vector3 Origin, Vector3 Normal);
 
 /// <summary>Operations for arbitrary construction planes and ray-based point placement.</summary>
