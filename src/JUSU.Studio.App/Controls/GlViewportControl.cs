@@ -795,29 +795,41 @@ public sealed class GlViewportControl : OpenGlControlBase
     {
         if (!HasSelection) return;
 
-        var groupName = SelectedGroupName;
-        if (!string.IsNullOrWhiteSpace(groupName))
+        var targets = GetGizmoTargetIndices();
+        if (targets.Length == 0 || targets.Any(index => _sceneObjects[index].IsLocked)) return;
+        if (_sceneObjects.Count + targets.Length > 1000) return;
+
+        var groupCopies = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var groupName in targets.Select(index => _sceneObjects[index].GroupName)
+                     .Where(name => !string.IsNullOrWhiteSpace(name))
+                     .Distinct(StringComparer.Ordinal))
         {
-            DuplicateSelectedGroup(groupName);
-            return;
+            groupCopies[groupName!] = CreateUniqueGroupCopyName(groupName!);
         }
 
-        var source = _sceneObjects[_selectedObjectIndex];
-        if (source.IsLocked) return;
         SaveUndoState();
-        var duplicate = new SceneObject(CreateUniqueCopyName(source.Name), source.Mesh)
+        var duplicates = new List<SceneObject>(targets.Length);
+        foreach (var index in targets)
         {
-            IsHidden = source.IsHidden,
-            Transform = source.Transform with
+            var source = _sceneObjects[index];
+            duplicates.Add(new SceneObject(CreateUniqueCopyName(source.Name), source.Mesh)
             {
-                Position = source.Transform.Position + new Vector3(0.5f, 0, 0)
-            }
-        };
-        var duplicateIndex = _selectedObjectIndex + 1;
-        _sceneObjects.Insert(duplicateIndex, duplicate);
-        _selectedObjectIndex = duplicateIndex;
+                GroupName = source.GroupName is { } groupName ? groupCopies[groupName] : null,
+                IsHidden = source.IsHidden,
+                IsLocked = false,
+                Transform = source.Transform with
+                {
+                    Position = source.Transform.Position + new Vector3(0.5f, 0, 0)
+                }
+            });
+        }
+
+        var firstDuplicateIndex = _sceneObjects.Count;
+        _sceneObjects.AddRange(duplicates);
         _selectedObjectIndices.Clear();
-        _selectedObjectIndices.Add(duplicateIndex);
+        for (var index = firstDuplicateIndex; index < _sceneObjects.Count; index++)
+            _selectedObjectIndices.Add(index);
+        _selectedObjectIndex = firstDuplicateIndex;
         RebuildSceneMesh();
     }
 
