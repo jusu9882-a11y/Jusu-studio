@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Numerics;
 using System.Text;
 using JUSU.Studio.Core.Scene;
+using JUSU.Studio.Core.Geometry;
 
 namespace JUSU.Studio.Slicer.Slicing;
 
@@ -79,11 +80,20 @@ public static class SlicerEngine
     public static SliceResult Slice(
         IReadOnlyList<SceneObject> objects,
         PrintProfile? profile = null,
+        CancellationToken cancellationToken = default) =>
+        Slice(objects, profile, MeasurementUnit.Millimeter, cancellationToken);
+
+    public static SliceResult Slice(
+        IReadOnlyList<SceneObject> objects,
+        PrintProfile? profile,
+        MeasurementUnit sceneUnit,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(objects);
         profile ??= new PrintProfile();
         profile.Validate();
+        if (!Enum.IsDefined(sceneUnit)) throw new ArgumentOutOfRangeException(nameof(sceneUnit));
+        var sceneToMillimeters = MeasurementService.Convert(1f, sceneUnit, MeasurementUnit.Millimeter);
         if (objects.Count == 0) throw new InvalidOperationException("Add or import a mesh before slicing.");
 
         // Hidden scene objects are editor-only and must never be included in a print.
@@ -97,7 +107,7 @@ public static class SlicerEngine
             var matrix = item.Transform.ToMatrix();
             foreach (var vertex in item.Mesh.Vertices)
             {
-                var transformed = Vector3.Transform(vertex, matrix);
+                var transformed = Vector3.Transform(vertex, matrix) * sceneToMillimeters;
                 if (!float.IsFinite(transformed.X) || !float.IsFinite(transformed.Y) || !float.IsFinite(transformed.Z))
                     throw new InvalidDataException($"Object '{item.Name}' contains non-finite geometry.");
                 triangles.Add(transformed);
