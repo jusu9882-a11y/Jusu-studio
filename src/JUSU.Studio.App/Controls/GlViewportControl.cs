@@ -39,6 +39,27 @@ public sealed class GlViewportControl : OpenGlControlBase
     private readonly List<Vector3> _distanceMeasurementPoints = [];
     public IReadOnlyList<string> ObjectNames => _sceneObjects.Select(item => item.Name).ToArray();
     public IReadOnlyList<SceneObject> SceneObjects => _sceneObjects.ToArray();
+    public MeasurementUnit SceneUnit { get; private set; } = MeasurementUnit.Millimeter;
+
+    public void ChangeSceneUnit(MeasurementUnit newUnit)
+    {
+        if (!Enum.IsDefined(newUnit)) throw new ArgumentOutOfRangeException(nameof(newUnit));
+        if (newUnit == SceneUnit) return;
+        var factor = MeasurementService.Convert(1f, SceneUnit, newUnit);
+        SaveUndoState();
+        foreach (var item in _sceneObjects)
+        {
+            var convertedVertices = item.Mesh.Vertices.Select(vertex => vertex * factor).ToArray();
+            item.Mesh = new MeshData(item.Mesh.Name, convertedVertices);
+            item.Transform = item.Transform with { Position = item.Transform.Position * factor };
+        }
+        SceneUnit = newUnit;
+        _distanceMeasurementPoints.Clear();
+        DistanceMeasurementChanged?.Invoke(this, EventArgs.Empty);
+        RebuildSceneMesh();
+        _camera.Reset();
+        FrameAll();
+    }
     public IReadOnlyList<string> HierarchyRows
     {
         get
@@ -393,7 +414,7 @@ public sealed class GlViewportControl : OpenGlControlBase
     public SliceResult CreateSlicePreview(PrintProfile profile, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(profile);
-        return SlicerEngine.Slice(_sceneObjects, profile, cancellationToken);
+        return SlicerEngine.Slice(_sceneObjects, profile, SceneUnit, cancellationToken);
     }
 
     public async Task<SliceResult> SliceToGCodeAsync(Stream destination, PrintProfile profile, CancellationToken cancellationToken = default)
@@ -403,7 +424,7 @@ public sealed class GlViewportControl : OpenGlControlBase
         if (!destination.CanWrite)
             throw new ArgumentException("The destination stream must be writable.", nameof(destination));
 
-        var result = SlicerEngine.Slice(_sceneObjects, profile, cancellationToken);
+        var result = SlicerEngine.Slice(_sceneObjects, profile, SceneUnit, cancellationToken);
 
         // Generate and validate completely before touching the caller's destination.
         // This prevents malformed output from leaving a partially written print file.
@@ -427,18 +448,21 @@ public sealed class GlViewportControl : OpenGlControlBase
     }
 
     public Task SaveProjectAsync(Stream destination, CancellationToken cancellationToken = default) =>
-        SceneProjectSerializer.SaveAsync(destination, _sceneObjects, cancellationToken);
+        SceneProjectSerializer.SaveAsync(destination, _sceneObjects, SceneUnit, cancellationToken);
 
     public async Task LoadProjectAsync(Stream source, CancellationToken cancellationToken = default)
     {
-        var loaded = await SceneProjectSerializer.LoadAsync(source, cancellationToken);
+        var project = await SceneProjectSerializer.LoadProjectAsync(source, cancellationToken);
         SaveUndoState();
         _sceneObjects.Clear();
-        _sceneObjects.AddRange(loaded);
+        _sceneObjects.AddRange(project.Objects);
+        SceneUnit = project.SceneUnit;
         _selectedObjectIndex = _sceneObjects.Count == 0 ? -1 : 0;
         _selectedObjectIndices.Clear();
         if (_selectedObjectIndex >= 0) _selectedObjectIndices.Add(_selectedObjectIndex);
         RebuildSceneMesh();
+        _camera.Reset();
+        FrameAll();
     }
 
     public void SetGizmoMode(string mode)
