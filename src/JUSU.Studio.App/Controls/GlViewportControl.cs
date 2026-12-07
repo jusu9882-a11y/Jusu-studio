@@ -40,6 +40,18 @@ public sealed class GlViewportControl : OpenGlControlBase
     public IReadOnlyList<string> ObjectNames => _sceneObjects.Select(item => item.Name).ToArray();
     public IReadOnlyList<SceneObject> SceneObjects => _sceneObjects.ToArray();
     public MeasurementUnit SceneUnit { get; private set; } = MeasurementUnit.Millimeter;
+    public bool GridSnappingEnabled { get; set; }
+    private float _gridSnapIncrement = 1f;
+    public float GridSnapIncrement
+    {
+        get => _gridSnapIncrement;
+        set
+        {
+            if (!float.IsFinite(value) || value <= 0f)
+                throw new ArgumentOutOfRangeException(nameof(value), "Grid snap increment must be a positive finite number.");
+            _gridSnapIncrement = value;
+        }
+    }
 
     public void ChangeSceneUnit(MeasurementUnit newUnit)
     {
@@ -1273,7 +1285,12 @@ public sealed class GlViewportControl : OpenGlControlBase
         {
             var movement = axis * delta;
             foreach (var (index, start) in _gizmoStartTransforms)
-                _sceneObjects[index].Transform = start with { Position = start.Position + movement };
+            {
+                var position = start.Position + movement;
+                if (GridSnappingEnabled)
+                    position = GridSnapService.Snap(position, GridSnapIncrement);
+                _sceneObjects[index].Transform = start with { Position = position };
+            }
         }
         else if (_gizmoMode == "Scale")
         {
