@@ -56,6 +56,52 @@ public sealed class MeasurementServiceTests
     }
 
     [Fact]
+    public void RayTriangleIntersection_HitsInteriorAndReturnsDistance()
+    {
+        var hit = MeasurementService.TryIntersectRayTriangle(
+            new Vector3(0.25f, 0.25f, 2f), -Vector3.UnitZ,
+            Vector3.Zero, Vector3.UnitX, Vector3.UnitY, out var distance);
+
+        Assert.True(hit);
+        Assert.Equal(2f, distance, 5);
+    }
+
+    [Fact]
+    public void RayTriangleIntersection_MissesOutsideTriangle()
+    {
+        var hit = MeasurementService.TryIntersectRayTriangle(
+            new Vector3(2f, 2f, 2f), -Vector3.UnitZ,
+            Vector3.Zero, Vector3.UnitX, Vector3.UnitY, out _);
+
+        Assert.False(hit);
+    }
+
+    [Fact]
+    public void RayTriangleIntersection_RejectsBehindAndParallelTriangles()
+    {
+        var behind = MeasurementService.TryIntersectRayTriangle(
+            new Vector3(0.25f, 0.25f, 2f), Vector3.UnitZ,
+            Vector3.Zero, Vector3.UnitX, Vector3.UnitY, out _);
+        var parallel = MeasurementService.TryIntersectRayTriangle(
+            new Vector3(0.25f, 0.25f, 2f), Vector3.UnitX,
+            Vector3.Zero, Vector3.UnitX, Vector3.UnitY, out _);
+
+        Assert.False(behind);
+        Assert.False(parallel);
+    }
+
+    [Fact]
+    public void RayTriangleIntersection_AcceptsEdgeHit()
+    {
+        var hit = MeasurementService.TryIntersectRayTriangle(
+            new Vector3(0.5f, 0f, 1f), -Vector3.UnitZ,
+            Vector3.Zero, Vector3.UnitX, Vector3.UnitY, out var distance);
+
+        Assert.True(hit);
+        Assert.Equal(1f, distance, 5);
+    }
+
+    [Fact]
     public void Convert_RejectsNonFiniteValue()
     {
         Assert.Throws<ArgumentOutOfRangeException>(() =>
