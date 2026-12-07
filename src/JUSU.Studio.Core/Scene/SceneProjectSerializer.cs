@@ -1,13 +1,16 @@
 using System.Numerics;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using JUSU.Studio.Core.Geometry;
 
 namespace JUSU.Studio.Core.Scene;
 
 /// <summary>Versioned JSON persistence for native .jusu scene projects.</summary>
+public sealed record SceneProjectData(IReadOnlyList<SceneObject> Objects, MeasurementUnit SceneUnit);
+
 public static class SceneProjectSerializer
 {
-    private const int CurrentFormatVersion = 2;
+    private const int CurrentFormatVersion = 3;
     private const int MaximumObjects = 1000;
     private const int MaximumVertexCountPerObject = 2_000_000;
     private const long MaximumTotalVertexCount = 5_000_000;
@@ -23,13 +26,22 @@ public static class SceneProjectSerializer
         Stream destination,
         IReadOnlyList<SceneObject> objects,
         CancellationToken cancellationToken = default)
+        => await SaveAsync(destination, objects, MeasurementUnit.Millimeter, cancellationToken);
+
+    public static async Task SaveAsync(
+        Stream destination,
+        IReadOnlyList<SceneObject> objects,
+        MeasurementUnit sceneUnit,
+        CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(destination);
+        if (!Enum.IsDefined(sceneUnit)) throw new ArgumentOutOfRangeException(nameof(sceneUnit));
         ArgumentNullException.ThrowIfNull(objects);
         ValidateObjectCollection(objects);
         var document = new ProjectDocument
         {
             FormatVersion = CurrentFormatVersion,
+            SceneUnit = sceneUnit,
             Objects = objects.Select(item => new ProjectObject
             {
                 Name = item.Name,
@@ -50,17 +62,24 @@ public static class SceneProjectSerializer
     public static async Task<List<SceneObject>> LoadAsync(
         Stream source,
         CancellationToken cancellationToken = default)
+        => (await LoadProjectAsync(source, cancellationToken)).Objects.ToList();
+
+    public static async Task<SceneProjectData> LoadProjectAsync(
+        Stream source,
+        CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(source);
         var document = await JsonSerializer.DeserializeAsync<ProjectDocument>(
             source, JsonOptions, cancellationToken)
             ?? throw new InvalidDataException("The project file is empty or invalid.");
 
-        if (document.FormatVersion is not (1 or CurrentFormatVersion))
+        if (document.FormatVersion is not (1 or 2 or CurrentFormatVersion))
             throw new InvalidDataException($"Unsupported JUSU project format version: {document.FormatVersion}.");
         if (document.Objects is null || document.Objects.Count > MaximumObjects)
             throw new InvalidDataException("The project contains an invalid number of scene objects.");
 
+        var sceneUnit = document.FormatVersion < 3 ? MeasurementUnit.Millimeter : document.SceneUnit;
+        if (!Enum.IsDefined(sceneUnit)) throw new InvalidDataException("The project contains an unsupported scene unit.");
         var result = new List<SceneObject>(document.Objects.Count);
         long totalVertexCount = 0;
         foreach (var item in document.Objects)
@@ -102,7 +121,7 @@ public static class SceneProjectSerializer
                 }
             });
         }
-        return result;
+        return new SceneProjectData(result, sceneUnit);
     }
 
     public static void ValidateObjectCollection(IReadOnlyList<SceneObject> objects)
@@ -147,6 +166,7 @@ public static class SceneProjectSerializer
     private sealed class ProjectDocument
     {
         public int FormatVersion { get; set; }
+        public MeasurementUnit SceneUnit { get; set; } = MeasurementUnit.Millimeter;
         public List<ProjectObject>? Objects { get; set; }
     }
 
