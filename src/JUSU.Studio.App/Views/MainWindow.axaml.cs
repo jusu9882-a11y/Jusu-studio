@@ -96,6 +96,16 @@ public partial class MainWindow : Window
         }
     }
 
+    private void SelectGroupMembers_Click(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is not MainWindowViewModel vm) return;
+        var groupName = Viewport.SelectedGroupName;
+        vm.ProjectStatus = !string.IsNullOrWhiteSpace(groupName) && Viewport.SelectGroupMembers(groupName)
+            ? $"Selected all members of '{groupName}'. "
+            : "Select a grouped object first.";
+        RefreshObjectSelector();
+    }
+
     private void CreateGroup_Click(object? sender, RoutedEventArgs e)
     {
         if (DataContext is not MainWindowViewModel vm) return;
