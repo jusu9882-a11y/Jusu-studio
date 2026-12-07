@@ -926,18 +926,16 @@ public sealed class GlViewportControl : OpenGlControlBase
             return (item.Name, Report: MeshTopologyAnalyzer.Analyze(item.Mesh));
         }).ToArray();
 
-        var open = reports.Where(item => item.Report.BoundaryEdgeCount > 0).ToArray();
-        var nonManifold = reports.Where(item => item.Report.NonManifoldEdgeCount > 0).ToArray();
-        var invalid = reports.Where(item => item.Report.IgnoredInvalidTriangleCount > 0).ToArray();
-        if (open.Length == 0 && nonManifold.Length == 0 && invalid.Length == 0)
-            return $"Topology inspection: {reports.Length} mesh(es) have closed edge incidence. Face orientation and self-intersections are not checked.";
+        var warnings = reports.Where(item =>
+            !item.Report.IsClosedManifold ||
+            item.Report.InconsistentOrientationEdgeCount > 0).ToArray();
+        if (warnings.Length == 0)
+            return $"Topology inspection: {reports.Length} mesh(es) have closed edge incidence and consistent local face winding. Self-intersections, shell nesting, and global outward orientation are not checked.";
 
-        var details = reports.Where(item => !item.Report.IsClosedManifold)
+        var details = warnings
             .Take(3)
-            .Select(item => $"{item.Name}: {item.Report.BoundaryEdgeCount} open edge(s), {item.Report.NonManifoldEdgeCount} non-manifold edge(s), {item.Report.IgnoredInvalidTriangleCount} invalid triangle(s)");
-        var remaining = reports.Count(item => !item.Report.IsClosedManifold) > 3
-            ? $" · and {reports.Count(item => !item.Report.IsClosedManifold) - 3} more"
-            : "";
+            .Select(item => $"{item.Name}: {item.Report.BoundaryEdgeCount} open edge(s), {item.Report.NonManifoldEdgeCount} non-manifold edge(s), {item.Report.InconsistentOrientationEdgeCount} inconsistent winding edge(s), {item.Report.IgnoredInvalidTriangleCount} invalid triangle(s)");
+        var remaining = warnings.Length > 3 ? $" · and {warnings.Length - 3} more" : "";
         return $"Topology warnings · {string.Join("; ", details)}{remaining}";
     }
 
