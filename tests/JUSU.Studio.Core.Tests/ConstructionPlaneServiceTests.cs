@@ -50,7 +50,6 @@ public sealed class ConstructionPlaneServiceTests
         var plane = ConstructionPlaneService.CreateFromThreePoints(
             Vector3.Zero, Vector3.UnitX, Vector3.UnitY);
         Assert.Equal(Vector3.UnitZ, plane.Normal);
-        Assert.Equal(Vector3.Zero, ConstructionPlaneService.ProjectPoint(new Vector3(2, 3, 4), plane) with { Z = 0 });
         Assert.Equal(0f, ConstructionPlaneService.ProjectPoint(new Vector3(2, 3, 4), plane).Z);
     }
 
