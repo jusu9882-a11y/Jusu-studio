@@ -57,6 +57,23 @@ public static class ConstructionPlaneService
         return point - signedDistance * normalized.Normal;
     }
 
+    public static Vector3 SnapPointToPlaneGrid(Vector3 point, CustomConstructionPlane plane, float increment)
+    {
+        if (!float.IsFinite(increment) || increment <= 0f)
+            throw new ArgumentOutOfRangeException(nameof(increment), "Grid increment must be a positive finite number.");
+        var normalized = Create(plane.Origin, plane.Normal);
+        var projected = ProjectPoint(point, normalized);
+        var reference = MathF.Abs(normalized.Normal.Z) < 0.9f ? Vector3.UnitZ : Vector3.UnitY;
+        var tangentU = Vector3.Normalize(Vector3.Cross(reference, normalized.Normal));
+        var tangentV = Vector3.Normalize(Vector3.Cross(normalized.Normal, tangentU));
+        var relative = projected - normalized.Origin;
+        var u = Vector3.Dot(relative, tangentU);
+        var v = Vector3.Dot(relative, tangentV);
+        return normalized.Origin
+            + tangentU * GridSnapService.Snap(u, increment)
+            + tangentV * GridSnapService.Snap(v, increment);
+    }
+
     public static bool TryIntersectRay(
         Vector3 rayOrigin, Vector3 rayDirection, CustomConstructionPlane plane, out Vector3 intersection)
     {
