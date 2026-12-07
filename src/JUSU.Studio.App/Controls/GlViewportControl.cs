@@ -36,6 +36,7 @@ public sealed class GlViewportControl : OpenGlControlBase
     private Point _pointerDown;
     private bool _pointerMoved;
     public IReadOnlyList<string> ObjectNames => _sceneObjects.Select(item => item.Name).ToArray();
+    public IReadOnlyList<SceneObject> SceneObjects => _sceneObjects.ToArray();
     public IReadOnlyList<string> HierarchyRows
     {
         get
