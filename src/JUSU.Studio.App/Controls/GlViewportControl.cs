@@ -162,7 +162,7 @@ public sealed class GlViewportControl : OpenGlControlBase
     private readonly OrbitCamera _camera = new();
 
     private sealed record ObjectState(string Name, string? GroupName, bool IsHidden, bool IsLocked, MeshData Mesh, SceneTransform Transform);
-    private sealed record EditorState(ObjectState[] Objects, int SelectedIndex, int[] SelectedIndices, string[] CollapsedGroups);
+    private sealed record EditorState(ObjectState[] Objects, int SelectedIndex, int[] SelectedIndices, string[] CollapsedGroups, MeasurementUnit SceneUnit);
 
     private static readonly float[] GridVertices = BuildGridVertices();
 
@@ -1078,13 +1078,14 @@ public sealed class GlViewportControl : OpenGlControlBase
 
     private EditorState CaptureState() =>
         new(_sceneObjects.Select(item => new ObjectState(item.Name, item.GroupName, item.IsHidden, item.IsLocked, item.Mesh, item.Transform)).ToArray(),
-            _selectedObjectIndex, _selectedObjectIndices.ToArray(), _collapsedGroups.ToArray());
+            _selectedObjectIndex, _selectedObjectIndices.ToArray(), _collapsedGroups.ToArray(), SceneUnit);
 
     private void RestoreState(EditorState state)
     {
         _sceneObjects.Clear();
         foreach (var item in state.Objects)
             _sceneObjects.Add(new SceneObject(item.Name, item.Mesh) { GroupName = item.GroupName, IsHidden = item.IsHidden, IsLocked = item.IsLocked, Transform = item.Transform });
+        SceneUnit = state.SceneUnit;
         _selectedObjectIndex = state.SelectedIndex;
         _selectedObjectIndices.Clear();
         foreach (var index in state.SelectedIndices)
