@@ -119,6 +119,52 @@ public sealed class MeshFileServiceTests
         Assert.Equal(Vector3.UnitX, item.Mesh.Vertices[1]);
     }
 
+    [Fact]
+    public void MeshQualityAnalyzer_ReportsValidTriangleWithoutChangingMesh()
+    {
+        var mesh = new MeshData("Triangle", [Vector3.Zero, Vector3.UnitX, Vector3.UnitY]);
+
+        var report = MeshQualityAnalyzer.Analyze(mesh);
+
+        Assert.True(report.IsValid);
+        Assert.Equal(1, report.TriangleCount);
+        Assert.Empty(report.Issues);
+        Assert.Equal(Vector3.UnitX, mesh.Vertices[1]);
+    }
+
+    [Fact]
+    public void MeshQualityAnalyzer_ReportsDegenerateTriangle()
+    {
+        var mesh = new MeshData("Line", [Vector3.Zero, Vector3.UnitX, new Vector3(2, 0, 0)]);
+
+        var report = MeshQualityAnalyzer.Analyze(mesh);
+
+        Assert.False(report.IsValid);
+        Assert.Equal(1, report.DegenerateTriangleCount);
+        Assert.Equal("degenerate_triangle", Assert.Single(report.Issues).Code);
+    }
+
+    [Fact]
+    public void MeshQualityAnalyzer_ReportsNonFiniteCoordinates()
+    {
+        var mesh = new MeshData("Invalid", [Vector3.Zero, new Vector3(float.NaN, 0, 0), Vector3.UnitY]);
+
+        var report = MeshQualityAnalyzer.Analyze(mesh);
+
+        Assert.False(report.IsValid);
+        Assert.Equal(1, report.NonFiniteVertexCount);
+        Assert.Equal("non_finite_vertex", Assert.Single(report.Issues).Code);
+    }
+
+    [Fact]
+    public void MeshQualityAnalyzer_RejectsInvalidThreshold()
+    {
+        var mesh = new MeshData("Triangle", [Vector3.Zero, Vector3.UnitX, Vector3.UnitY]);
+
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            MeshQualityAnalyzer.Analyze(mesh, double.NaN));
+    }
+
     private static SceneObject CreateTriangle()
     {
         var mesh = new MeshData("Triangle",
