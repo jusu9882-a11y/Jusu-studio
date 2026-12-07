@@ -1,0 +1,79 @@
+using System.Numerics;
+using JUSU.Studio.Core.Scene;
+
+namespace JUSU.Studio.Core.Geometry;
+
+public enum MeasurementUnit
+{
+    Millimeter,
+    Centimeter,
+    Meter,
+    Inch,
+    Foot
+}
+
+public sealed record MeshMeasurement(
+    Vector3 Minimum,
+    Vector3 Maximum,
+    Vector3 Center,
+    Vector3 Dimensions,
+    float BoundingBoxDiagonal,
+    int VertexCount);
+
+/// <summary>Calculates world-space measurements from transformed mesh vertices.</summary>
+public static class MeasurementService
+{
+    public static MeshMeasurement Measure(SceneObject sceneObject)
+    {
+        ArgumentNullException.ThrowIfNull(sceneObject);
+        var matrix = sceneObject.Transform.ToMatrix();
+        var minimum = new Vector3(float.PositiveInfinity);
+        var maximum = new Vector3(float.NegativeInfinity);
+        var count = 0;
+
+        foreach (var vertex in sceneObject.Mesh.Vertices)
+        {
+            var world = Vector3.Transform(vertex, matrix);
+            if (!IsFinite(world))
+                throw new InvalidDataException("Cannot measure a mesh containing non-finite world coordinates.");
+            minimum = Vector3.Min(minimum, world);
+            maximum = Vector3.Max(maximum, world);
+            count++;
+        }
+
+        if (count == 0)
+            throw new InvalidDataException("Cannot measure an empty mesh.");
+
+        var dimensions = maximum - minimum;
+        return new MeshMeasurement(minimum, maximum, (minimum + maximum) * 0.5f,
+            dimensions, dimensions.Length(), count);
+    }
+
+    public static float Distance(Vector3 first, Vector3 second)
+    {
+        if (!IsFinite(first) || !IsFinite(second))
+            throw new ArgumentException("Measurement points must contain finite coordinates.");
+        return Vector3.Distance(first, second);
+    }
+
+    public static float Convert(float value, MeasurementUnit from, MeasurementUnit to)
+    {
+        if (!float.IsFinite(value))
+            throw new ArgumentOutOfRangeException(nameof(value), "Measurement must be finite.");
+        var millimeters = value * MillimetersPerUnit(from);
+        return millimeters / MillimetersPerUnit(to);
+    }
+
+    private static float MillimetersPerUnit(MeasurementUnit unit) => unit switch
+    {
+        MeasurementUnit.Millimeter => 1f,
+        MeasurementUnit.Centimeter => 10f,
+        MeasurementUnit.Meter => 1000f,
+        MeasurementUnit.Inch => 25.4f,
+        MeasurementUnit.Foot => 304.8f,
+        _ => throw new ArgumentOutOfRangeException(nameof(unit))
+    };
+
+    private static bool IsFinite(Vector3 value) =>
+        float.IsFinite(value.X) && float.IsFinite(value.Y) && float.IsFinite(value.Z);
+}
