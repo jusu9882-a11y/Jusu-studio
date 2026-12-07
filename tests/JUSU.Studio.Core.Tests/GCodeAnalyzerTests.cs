@@ -64,4 +64,28 @@ public sealed class GCodeAnalyzerTests
     {
         Assert.Throws<ArgumentNullException>(() => GCodeAnalyzer.Analyze(null!));
     }
+
+    [Fact]
+    public async Task Analyze_AcceptsGCodeWrittenByCurrentExporter()
+    {
+        var scene = new[]
+        {
+            new JUSU.Studio.Core.Scene.SceneObject(
+                "Cube",
+                JUSU.Studio.Core.Geometry.PrimitiveFactory.CreateCube())
+        };
+        var profile = new PrintProfile();
+        var slice = SlicerEngine.Slice(scene, profile);
+        await using var output = new MemoryStream();
+
+        await GCodeExporter.WriteAsync(output, slice, profile);
+        var gcode = System.Text.Encoding.UTF8.GetString(output.ToArray());
+        var report = GCodeAnalyzer.Analyze(gcode);
+
+        Assert.True(report.IsValid, string.Join("; ", report.Issues.Select(issue =>
+            $"line {issue.LineNumber}: {issue.Message}")));
+        Assert.True(report.CommandCount > 0);
+        Assert.True(report.MovementCount > 0);
+        Assert.True(report.ExtrusionMoveCount > 0);
+    }
 }
