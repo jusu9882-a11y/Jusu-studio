@@ -948,17 +948,32 @@ public sealed class GlViewportControl : OpenGlControlBase
         RebuildSceneMesh();
     }
 
+    private int[] GetGizmoTargetIndices()
+    {
+        var targets = new HashSet<int>(_selectedObjectIndices.Where(index => index >= 0 && index < _sceneObjects.Count));
+        if (targets.Count == 0 && HasSelection) targets.Add(_selectedObjectIndex);
+
+        var selectedGroups = targets
+            .Select(index => _sceneObjects[index].GroupName)
+            .Where(name => !string.IsNullOrWhiteSpace(name))
+            .ToHashSet(StringComparer.Ordinal);
+        if (selectedGroups.Count > 0)
+        {
+            for (var index = 0; index < _sceneObjects.Count; index++)
+                if (_sceneObjects[index].GroupName is { } name && selectedGroups.Contains(name))
+                    targets.Add(index);
+        }
+
+        return targets.OrderBy(index => index).ToArray();
+    }
+
     private void CaptureGizmoStartTransforms(SceneTransform selectedTransform, Vector3 origin)
     {
         SaveUndoState();
         _gizmoStartTransform = selectedTransform;
         _gizmoStartPosition = origin;
-        var groupName = SelectedGroupName;
-        var targets = string.IsNullOrWhiteSpace(groupName)
-            ? _sceneObjects.Select((item, index) => (item, index)).Where(pair => pair.index == _selectedObjectIndex)
-            : _sceneObjects.Select((item, index) => (item, index))
-                .Where(pair => string.Equals(pair.item.GroupName, groupName, StringComparison.Ordinal));
-        _gizmoStartTransforms = targets.ToDictionary(pair => pair.index, pair => pair.item.Transform);
+        _gizmoStartTransforms = GetGizmoTargetIndices()
+            .ToDictionary(index => index, index => _sceneObjects[index].Transform);
     }
 
     private void ApplyGizmoDrag(float delta, Point current)
@@ -1038,11 +1053,9 @@ public sealed class GlViewportControl : OpenGlControlBase
 
     private int TryBeginGizmoDrag(Point pointer)
     {
-        if (!HasSelection || _sceneObjects[_selectedObjectIndex].IsLocked) return -1;
-        var selectedGroupName = SelectedGroupName;
-        if (!string.IsNullOrWhiteSpace(selectedGroupName) &&
-            _sceneObjects.Where(item => string.Equals(item.GroupName, selectedGroupName, StringComparison.Ordinal)).Any(item => item.IsLocked))
-            return -1;
+        if (!HasSelection) return -1;
+        var targets = GetGizmoTargetIndices();
+        if (targets.Length == 0 || targets.Any(index => _sceneObjects[index].IsLocked)) return -1;
         var selectedTransform = _sceneObjects[_selectedObjectIndex].Transform;
         var origin = selectedTransform.Position;
         var projectedOrigin = ProjectToScreen(origin);
