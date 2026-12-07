@@ -914,6 +914,47 @@ public sealed class GlViewportControl : OpenGlControlBase
         }
     }
 
+    public string RepairSelectedMeshes()
+    {
+        if (!HasSelection) return "Select one or more objects to repair.";
+        var targets = GetGizmoTargetIndices();
+        if (targets.Length == 0) return "There are no valid objects selected.";
+        if (targets.Any(index => _sceneObjects[index].IsLocked))
+            return "Repair blocked: unlock every selected object and every member of its group first.";
+
+        var repairs = targets.Select(index => (Index: index, Result: MeshRepairService.RemoveInvalidTriangles(_sceneObjects[index].Mesh)))
+            .Where(item => item.Result.RemovedTriangleCount > 0)
+            .ToArray();
+        if (repairs.Length == 0) return "Selected meshes contain no invalid triangles; nothing to repair.";
+
+        SaveUndoState();
+        var removedObjects = 0;
+        foreach (var repair in repairs)
+        {
+            if (repair.Result.Mesh is null)
+            {
+                removedObjects++;
+                continue;
+            }
+            _sceneObjects[repair.Index].Mesh = repair.Result.Mesh;
+        }
+
+        foreach (var repair in repairs.Where(item => item.Result.Mesh is null).OrderByDescending(item => item.Index))
+            _sceneObjects.RemoveAt(repair.Index);
+
+        var firstSurvivingIndex = repairs.Where(item => item.Result.Mesh is not null)
+            .Select(item => item.Index - repairs.Count(previous => previous.Result.Mesh is null && previous.Index < item.Index))
+            .DefaultIfEmpty(_sceneObjects.Count == 0 ? -1 : Math.Min(repairs.Min(item => item.Index), _sceneObjects.Count - 1))
+            .Min();
+        _selectedObjectIndex = firstSurvivingIndex;
+        _selectedObjectIndices.Clear();
+        if (_selectedObjectIndex >= 0) _selectedObjectIndices.Add(_selectedObjectIndex);
+        RebuildSceneMesh();
+
+        var removedTriangles = repairs.Sum(item => item.Result.RemovedTriangleCount);
+        return $"Mesh repair complete: removed {removedTriangles} invalid triangle(s) from {repairs.Length} mesh(es); removed {removedObjects} empty object(s). Undo is available.";
+    }
+
     public void Undo()
     {
         if (_undo.Count == 0) return;
