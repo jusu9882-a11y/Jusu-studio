@@ -45,6 +45,11 @@ public partial class MainWindow : Window
         GridSnapIncrementSelector.SelectionChanged += GridSnapIncrement_SelectionChanged;
         Viewport.SceneChanged += (_, _) => RefreshObjectSelector();
         Viewport.DistanceMeasurementChanged += (_, _) => SyncTwoPointMeasurement();
+        Viewport.ConstructionPointPlaced += point =>
+        {
+            if (DataContext is MainWindowViewModel vm)
+                vm.ProjectStatus = $"Selection placed at {point.X:0.###}, {point.Y:0.###}, {point.Z:0.###} {UnitSuffix(Viewport.SceneUnit)}.";
+        };
         RefreshObjectSelector();
     }
 
@@ -229,6 +234,37 @@ public partial class MainWindow : Window
         catch (Exception ex)
         {
             vm.ProjectStatus = $"Could not align selection: {ex.Message}";
+        }
+    }
+
+    private void ToggleConstructionPlacement_Click(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is not MainWindowViewModel vm) return;
+        if (Viewport.IsConstructionPlacementMode)
+        {
+            Viewport.SetConstructionPlacementMode(null);
+            vm.ProjectStatus = "Construction-plane placement mode stopped.";
+            return;
+        }
+        if (Viewport.SelectionCount == 0)
+        {
+            vm.ProjectStatus = "Select an object before starting viewport placement.";
+            return;
+        }
+        if (!TryReadVector(vm.CustomPlaneOriginX, vm.CustomPlaneOriginY, vm.CustomPlaneOriginZ, out var origin) ||
+            !TryReadVector(vm.CustomPlaneNormalX, vm.CustomPlaneNormalY, vm.CustomPlaneNormalZ, out var normal))
+        {
+            vm.ProjectStatus = "Custom plane origin and normal must contain finite numeric coordinates.";
+            return;
+        }
+        try
+        {
+            Viewport.SetConstructionPlacementMode(ConstructionPlaneService.Create(origin, normal));
+            vm.ProjectStatus = "Placement mode active: click the viewport to place the selection on the custom plane.";
+        }
+        catch (Exception ex)
+        {
+            vm.ProjectStatus = $"Could not activate placement mode: {ex.Message}";
         }
     }
 
