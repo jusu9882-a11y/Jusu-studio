@@ -61,10 +61,9 @@ public partial class MainWindow : Window
     private void SyncTransformInspector()
     {
         if (DataContext is not MainWindowViewModel vm) return;
-        vm.SelectedObjectName = Viewport.SelectedObjectIndex >= 0 &&
-            Viewport.SelectedObjectIndex < Viewport.ObjectNames.Count
-            ? Viewport.ObjectNames[Viewport.SelectedObjectIndex]
-            : string.Empty;
+        vm.SelectedObjectName = Viewport.SelectedObjectName ?? string.Empty;
+        if (!string.IsNullOrWhiteSpace(Viewport.SelectedGroupName))
+            vm.GroupName = Viewport.SelectedGroupName;
         if (Viewport.SelectedTransform is not { } transform) return;
         vm.PositionX = transform.Position.X.ToString("0.###", CultureInfo.InvariantCulture);
         vm.PositionY = transform.Position.Y.ToString("0.###", CultureInfo.InvariantCulture);
