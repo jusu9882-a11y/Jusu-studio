@@ -148,6 +148,11 @@
                   <TextBlock Text="{Binding MeasurementCenter}" Foreground="#D5DBE7" />
                   <TextBlock Text="Bounding-box diagonal" Foreground="#929DB2" FontSize="10" />
                   <TextBlock Text="{Binding MeasurementDiagonal}" Foreground="#D5DBE7" />
+                  <Separator Margin="0,6" />
+                  <TextBlock Text="TWO-POINT DISTANCE" Foreground="#AAB3C5" FontSize="11" FontWeight="Bold" />
+                  <Button x:Name="MeasureTwoPointsButton" Content="Measure Two Points" Click="MeasureTwoPoints_Click" />
+                  <TextBlock Text="{Binding PointMeasurementStatus}" Foreground="#929DB2" FontSize="10" TextWrapping="Wrap" />
+                  <TextBlock Text="{Binding PointToPointDistance}" Foreground="#D5DBE7" FontWeight="SemiBold" />
                   <TextBlock Text="Mesh vertices" Foreground="#929DB2" FontSize="10" />
                   <TextBlock Text="{Binding MeasurementVertexCount}" Foreground="#D5DBE7" />
                   <Separator Margin="0,6" />
