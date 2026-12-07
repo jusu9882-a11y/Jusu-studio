@@ -34,7 +34,7 @@ public sealed class GlViewportControl : OpenGlControlBase
     private readonly HashSet<int> _selectedObjectIndices = [];
     private Point _pointerDown;
     private bool _pointerMoved;
-    public IReadOnlyList<string> ObjectNames => _sceneObjects.Select(item => item.Name).ToArray();
+    public IReadOnlyList<string> ObjectNames => _sceneObjects.Select(item => string.IsNullOrWhiteSpace(item.GroupName) ? item.Name : $"[{item.GroupName}] {item.Name}").ToArray();
     public int ObjectCount => _sceneObjects.Count;
     public int VertexCount => _sceneObjects.Sum(item => item.Mesh.Vertices.Count);
     public int TriangleCount => VertexCount / 3;
@@ -42,6 +42,8 @@ public sealed class GlViewportControl : OpenGlControlBase
     public IReadOnlyCollection<int> SelectedObjectIndices => _selectedObjectIndices.OrderBy(index => index).ToArray();
     public int SelectionCount => _selectedObjectIndices.Count;
     public string? SelectedGroupName => HasSelection ? _sceneObjects[_selectedObjectIndex].GroupName : null;
+    public bool SelectedGroupIsHidden => HasSelection && !string.IsNullOrWhiteSpace(SelectedGroupName) && _sceneObjects.Where(item => item.GroupName == SelectedGroupName).All(item => item.IsHidden);
+    public bool SelectedGroupIsLocked => HasSelection && !string.IsNullOrWhiteSpace(SelectedGroupName) && _sceneObjects.Where(item => item.GroupName == SelectedGroupName).All(item => item.IsLocked);
     public SceneTransform? SelectedTransform => HasSelection ? _sceneObjects[_selectedObjectIndex].Transform : null;
     public event EventHandler? SceneChanged;
     private int _yawLocation;
@@ -61,7 +63,7 @@ public sealed class GlViewportControl : OpenGlControlBase
     private Vector3 _gizmoStartPosition;
     private readonly OrbitCamera _camera = new();
 
-    private sealed record ObjectState(string Name, string? GroupName, MeshData Mesh, SceneTransform Transform);
+    private sealed record ObjectState(string Name, string? GroupName, bool IsHidden, bool IsLocked, MeshData Mesh, SceneTransform Transform);
     private sealed record EditorState(ObjectState[] Objects, int SelectedIndex, int[] SelectedIndices);
 
     private static readonly float[] GridVertices = BuildGridVertices();
@@ -474,6 +476,35 @@ public sealed class GlViewportControl : OpenGlControlBase
         return true;
     }
 
+    public bool SetSelectedGroupHidden(bool hidden)
+    {
+        var groupName = SelectedGroupName;
+        if (string.IsNullOrWhiteSpace(groupName)) return false;
+        SaveUndoState();
+        foreach (var item in _sceneObjects.Where(item => item.GroupName == groupName))
+            item.IsHidden = hidden;
+        if (hidden)
+        {
+            foreach (var index in _selectedObjectIndices.Where(index => _sceneObjects[index].GroupName == groupName).ToArray())
+                _selectedObjectIndices.Remove(index);
+            if (HasSelection && !_selectedObjectIndices.Contains(_selectedObjectIndex))
+                _selectedObjectIndex = _selectedObjectIndices.Count == 0 ? -1 : _selectedObjectIndices.Max();
+        }
+        RebuildSceneMesh();
+        return true;
+    }
+
+    public bool SetSelectedGroupLocked(bool locked)
+    {
+        var groupName = SelectedGroupName;
+        if (string.IsNullOrWhiteSpace(groupName)) return false;
+        SaveUndoState();
+        foreach (var item in _sceneObjects.Where(item => item.GroupName == groupName))
+            item.IsLocked = locked;
+        RebuildSceneMesh();
+        return true;
+    }
+
     public bool UngroupSelection()
     {
         var groupName = SelectedGroupName;
@@ -617,14 +648,14 @@ public sealed class GlViewportControl : OpenGlControlBase
     }
 
     private EditorState CaptureState() =>
-        new(_sceneObjects.Select(item => new ObjectState(item.Name, item.GroupName, item.Mesh, item.Transform)).ToArray(),
+        new(_sceneObjects.Select(item => new ObjectState(item.Name, item.GroupName, item.IsHidden, item.IsLocked, item.Mesh, item.Transform)).ToArray(),
             _selectedObjectIndex, _selectedObjectIndices.ToArray());
 
     private void RestoreState(EditorState state)
     {
         _sceneObjects.Clear();
         foreach (var item in state.Objects)
-            _sceneObjects.Add(new SceneObject(item.Name, item.Mesh) { GroupName = item.GroupName, Transform = item.Transform });
+            _sceneObjects.Add(new SceneObject(item.Name, item.Mesh) { GroupName = item.GroupName, IsHidden = item.IsHidden, IsLocked = item.IsLocked, Transform = item.Transform });
         _selectedObjectIndex = state.SelectedIndex;
         _selectedObjectIndices.Clear();
         foreach (var index in state.SelectedIndices)
