@@ -1055,7 +1055,8 @@ public partial class MainWindow : Window
     {
         RunCadEdit(() =>
         {
-            var iterations = int.Parse(CadSmoothIterationsInput.Text ?? string.Empty, NumberStyles.Integer, CultureInfo.InvariantCulture);
+            if (!int.TryParse(CadSmoothIterationsInput.Text, NumberStyles.Integer, CultureInfo.InvariantCulture, out var iterations))
+                throw new ArgumentException("Smoothing iterations must be a whole number.");
             var strength = ParseFiniteFloat(CadSmoothStrengthInput.Text, "Smoothing strength");
             return Viewport.SmoothSelectedMesh(iterations, strength, CadSmoothPreserveBoundaryCheckBox.IsChecked == true);
         });
