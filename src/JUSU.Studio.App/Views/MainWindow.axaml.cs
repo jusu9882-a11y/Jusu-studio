@@ -1038,9 +1038,21 @@ public partial class MainWindow : Window
                 FileTypeChoices = [JusuProjectFileType]
             });
             if (file is null) return;
-            await using var stream = await file.OpenWriteAsync();
-            await Viewport.SaveProjectAsync(stream);
-            if (DataContext is MainWindowViewModel vm) vm.ProjectStatus = $"Saved: {file.Name}";
+            if (file.Path.IsFile)
+            {
+                await SceneProjectFileService.SaveAtomicallyAsync(
+                    file.Path.LocalPath,
+                    (stream, token) => Viewport.SaveProjectAsync(stream, token));
+            }
+            else
+            {
+                await using var stream = await file.OpenWriteAsync();
+                await Viewport.SaveProjectAsync(stream);
+            }
+            if (DataContext is MainWindowViewModel vm)
+                vm.ProjectStatus = file.Path.IsFile
+                    ? $"Saved safely: {file.Name} (previous version backed up)"
+                    : $"Saved: {file.Name}";
         }
         catch (Exception ex)
         {
