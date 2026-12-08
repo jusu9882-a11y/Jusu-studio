@@ -54,6 +54,25 @@ public static class CoordinateSystemService
         return result;
     }
 
+    public static SceneTransform ApplyWorldRotation(SceneTransform transform, Vector3 worldAxis, float degrees)
+    {
+        ArgumentNullException.ThrowIfNull(transform);
+        EnsureFinite(worldAxis, nameof(worldAxis));
+        if (!float.IsFinite(degrees) || worldAxis.LengthSquared() < 1e-12f)
+            throw new ArgumentOutOfRangeException(nameof(worldAxis), "Rotation axis must be non-zero and angle finite.");
+        var radians = transform.RotationDegrees * (MathF.PI / 180f);
+        var current = Quaternion.CreateFromYawPitchRoll(radians.Y, radians.X, radians.Z);
+        var delta = Quaternion.CreateFromAxisAngle(Vector3.Normalize(worldAxis), degrees * (MathF.PI / 180f));
+        var combined = Quaternion.Normalize(delta * current);
+        var sinPitch = 2f * (combined.W * combined.X - combined.Z * combined.Y);
+        var pitch = MathF.Abs(sinPitch) >= 1f ? MathF.CopySign(MathF.PI / 2f, sinPitch) : MathF.Asin(sinPitch);
+        var yaw = MathF.Atan2(2f * (combined.W * combined.Y + combined.X * combined.Z),
+            1f - 2f * (combined.X * combined.X + combined.Y * combined.Y));
+        var roll = MathF.Atan2(2f * (combined.W * combined.Z + combined.X * combined.Y),
+            1f - 2f * (combined.X * combined.X + combined.Z * combined.Z));
+        return transform with { RotationDegrees = new Vector3(pitch, yaw, roll) * (180f / MathF.PI) };
+    }
+
     private static void EnsureFinite(Vector3 value, string parameterName)
     {
         if (!float.IsFinite(value.X) || !float.IsFinite(value.Y) || !float.IsFinite(value.Z))
