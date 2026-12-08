@@ -1095,6 +1095,49 @@ public sealed class GlViewportControl : OpenGlControlBase
         return true;
     }
 
+    public void SetSelectedDimensions(Vector3 dimensions)
+    {
+        if (!HasSelection) throw new InvalidOperationException("Select one object before setting dimensions.");
+        var item = _sceneObjects[_selectedObjectIndex];
+        if (SceneHierarchyService.IsEffectivelyLocked(_sceneObjects, item.Id))
+            throw new InvalidOperationException("The selected object or its parent is locked.");
+        var transform = PrecisionEngineeringService.SetLocalDimensions(item, dimensions);
+        if (!IsFinite(transform.Scale) || transform.Scale.X > 20 || transform.Scale.Y > 20 || transform.Scale.Z > 20)
+            throw new ArgumentOutOfRangeException(nameof(dimensions), "Requested dimensions exceed the supported object scale range.");
+        SaveUndoState();
+        item.Transform = transform;
+        RebuildSceneMesh();
+    }
+
+    /// <summary>Aligns the active selected object to the other selected object's world bounds.</summary>
+    public void AlignSelectedBounds(EngineeringAxis axis, BoundsAnchor movingAnchor, BoundsAnchor referenceAnchor)
+    {
+        if (_selectedObjectIndices.Count != 2 || !HasSelection)
+            throw new InvalidOperationException("Select exactly two objects. The active object is moved; the other is the reference.");
+        var moving = _sceneObjects[_selectedObjectIndex];
+        var referenceIndex = _selectedObjectIndices.Single(index => index != _selectedObjectIndex);
+        var reference = _sceneObjects[referenceIndex];
+        if (SceneHierarchyService.IsEffectivelyLocked(_sceneObjects, moving.Id) ||
+            SceneHierarchyService.IsEffectivelyLocked(_sceneObjects, reference.Id))
+            throw new InvalidOperationException("Both selected objects and their parents must be unlocked.");
+        var transform = PrecisionEngineeringService.Align(moving, reference, axis, movingAnchor, referenceAnchor);
+        SaveUndoState();
+        moving.Transform = transform;
+        RebuildSceneMesh();
+    }
+
+    public void SnapSelectedPosition(float increment)
+    {
+        if (!HasSelection) throw new InvalidOperationException("Select an object before snapping its position.");
+        var item = _sceneObjects[_selectedObjectIndex];
+        if (SceneHierarchyService.IsEffectivelyLocked(_sceneObjects, item.Id))
+            throw new InvalidOperationException("The selected object or its parent is locked.");
+        var transform = PrecisionEngineeringService.SnapPosition(item, increment);
+        SaveUndoState();
+        item.Transform = transform;
+        RebuildSceneMesh();
+    }
+
     public void SetSelectedTransform(SceneTransform transform)
     {
         ArgumentNullException.ThrowIfNull(transform);
