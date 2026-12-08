@@ -352,7 +352,7 @@ public sealed class GlViewportControl : OpenGlControlBase
     private string _gizmoMode = "Move";
     private TransformSpace _transformSpace = TransformSpace.World;
     public TransformSpace CurrentTransformSpace => _transformSpace;
-    private SceneTransform _gizmoStartTransform;
+    private SceneTransform _gizmoStartTransform = new();
     private float _gizmoStartAngle;
     private Vector2 _gizmoScreenDirection;
     private float _gizmoWorldPerPixel;
@@ -990,7 +990,7 @@ public sealed class GlViewportControl : OpenGlControlBase
         var groupName = SelectedGroupName;
         if (string.IsNullOrWhiteSpace(groupName)) return false;
         var members = _sceneObjects.Where(item => string.Equals(item.GroupName, groupName, StringComparison.Ordinal)).ToArray();
-        if (members.Length == 0 || members.Any(item => item.IsLocked)) return false;
+        if (members.Length == 0 || members.Any(item => SceneHierarchyService.IsEffectivelyLocked(_sceneObjects, item.Id))) return false;
         var anchor = _sceneObjects[_selectedObjectIndex];
         var current = anchor.Transform;
         if (!IsFinite(desired.Position) || !IsFinite(desired.RotationDegrees) || !IsFinite(desired.Scale) ||
@@ -1087,7 +1087,7 @@ public sealed class GlViewportControl : OpenGlControlBase
     public void SetSelectedWorldTransform(SceneTransform transform)
     {
         ArgumentNullException.ThrowIfNull(transform);
-        if (!HasSelection || _sceneObjects[_selectedObjectIndex].IsLocked) return;
+        if (!HasSelection || SceneHierarchyService.IsEffectivelyLocked(_sceneObjects, _sceneObjects[_selectedObjectIndex].Id)) return;
         if (!IsFinite(transform.Position) || !IsFinite(transform.RotationDegrees) || !IsFinite(transform.Scale) ||
             transform.Scale.X <= 0 || transform.Scale.Y <= 0 || transform.Scale.Z <= 0 ||
             transform.Scale.X > 20 || transform.Scale.Y > 20 || transform.Scale.Z > 20)
@@ -1108,7 +1108,7 @@ public sealed class GlViewportControl : OpenGlControlBase
         if (!HasSelection) return false;
 
         var targets = GetGizmoTargetIndices();
-        if (targets.Length == 0 || targets.Any(index => _sceneObjects[index].IsLocked))
+        if (targets.Length == 0 || targets.Any(index => SceneHierarchyService.IsEffectivelyLocked(_sceneObjects, _sceneObjects[index].Id)))
             return false;
         if (!IsFinite(desired.Position) || !IsFinite(desired.RotationDegrees) || !IsFinite(desired.Scale) ||
             desired.Scale.X <= 0 || desired.Scale.Y <= 0 || desired.Scale.Z <= 0 ||
@@ -1153,7 +1153,7 @@ public sealed class GlViewportControl : OpenGlControlBase
 
     public void MoveSelected(Vector3 delta)
     {
-        if (!HasSelection || _sceneObjects[_selectedObjectIndex].IsLocked) return;
+        if (!HasSelection || SceneHierarchyService.IsEffectivelyLocked(_sceneObjects, _sceneObjects[_selectedObjectIndex].Id)) return;
         SaveUndoState();
         var item = _sceneObjects[_selectedObjectIndex];
         var localDelta = WorldDirectionToParentLocal(item, delta);
@@ -1163,7 +1163,7 @@ public sealed class GlViewportControl : OpenGlControlBase
 
     public void RotateSelected(Vector3 deltaDegrees)
     {
-        if (!HasSelection || _sceneObjects[_selectedObjectIndex].IsLocked) return;
+        if (!HasSelection || SceneHierarchyService.IsEffectivelyLocked(_sceneObjects, _sceneObjects[_selectedObjectIndex].Id)) return;
         SaveUndoState();
         var item = _sceneObjects[_selectedObjectIndex];
         item.Transform = item.Transform with { RotationDegrees = item.Transform.RotationDegrees + deltaDegrees };
@@ -1172,7 +1172,7 @@ public sealed class GlViewportControl : OpenGlControlBase
 
     public void ScaleSelected(float factor)
     {
-        if (!HasSelection || _sceneObjects[_selectedObjectIndex].IsLocked || factor <= 0) return;
+        if (!HasSelection || SceneHierarchyService.IsEffectivelyLocked(_sceneObjects, _sceneObjects[_selectedObjectIndex].Id) || factor <= 0) return;
         SaveUndoState();
         var item = _sceneObjects[_selectedObjectIndex];
         var next = Vector3.Clamp(item.Transform.Scale * factor, new Vector3(0.05f), new Vector3(20f));
@@ -1263,7 +1263,7 @@ public sealed class GlViewportControl : OpenGlControlBase
             .Where(pair => string.Equals(pair.item.GroupName, groupName, StringComparison.Ordinal))
             .ToArray();
         if (members.Length == 0) return false;
-        if (members.Any(pair => pair.item.IsLocked))
+        if (members.Any(pair => SceneHierarchyService.IsEffectivelyLocked(_sceneObjects, pair.item.Id)))
             throw new InvalidOperationException("Unlock every object in the group before duplicating it.");
         if (_sceneObjects.Count + members.Length > 1000)
             throw new InvalidOperationException("Duplicating this group would exceed the 1,000-object scene limit.");
@@ -1361,7 +1361,7 @@ public sealed class GlViewportControl : OpenGlControlBase
         if (!HasSelection) return "Select one or more objects to repair.";
         var targets = GetGizmoTargetIndices();
         if (targets.Length == 0) return "There are no valid objects selected.";
-        if (targets.Any(index => _sceneObjects[index].IsLocked))
+        if (targets.Any(index => SceneHierarchyService.IsEffectivelyLocked(_sceneObjects, _sceneObjects[index].Id)))
             return "Repair blocked: unlock every selected object and every member of its group first.";
 
         var repairs = targets.Select(index => (Index: index, Result: MeshRepairService.RemoveInvalidTriangles(_sceneObjects[index].Mesh)))
