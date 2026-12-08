@@ -86,7 +86,16 @@ public partial class MainWindow : Window
         if (!string.IsNullOrWhiteSpace(Viewport.SelectedGroupName))
             vm.GroupName = Viewport.SelectedGroupName;
         if (Viewport.SelectedTransform is not { } transform || Viewport.SelectedObjectId is not { } selectedId) return;
-        var worldTransform = SceneHierarchyService.GetWorldTransform(Viewport.SceneObjects, selectedId);
+        SceneTransform worldTransform;
+        try
+        {
+            worldTransform = SceneHierarchyService.GetWorldTransform(Viewport.SceneObjects, selectedId);
+        }
+        catch (InvalidOperationException ex)
+        {
+            vm.ProjectStatus = $"World transform inspector unavailable: {ex.Message}";
+            worldTransform = transform;
+        }
         var inspectorPosition = vm.SelectedTransformSpace switch
         {
             "Local" => transform.Position,
