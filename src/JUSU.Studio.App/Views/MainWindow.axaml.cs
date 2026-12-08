@@ -1096,6 +1096,43 @@ public partial class MainWindow : Window
         return value;
     }
 
+    private void RunBeamAnalysis_Click(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is not MainWindowViewModel vm) return;
+        try
+        {
+            var input = new CantileverBeamInput(
+                ParseFiniteFloat(vm.BeamLengthMeters, "Beam length"),
+                ParseFiniteFloat(vm.BeamWidthMeters, "Beam width"),
+                ParseFiniteFloat(vm.BeamHeightMeters, "Beam height"),
+                ParseFiniteFloat(vm.BeamYoungsModulusPascals, "Young's modulus"),
+                ParseFiniteFloat(vm.BeamTipLoadNewtons, "Tip load"),
+                ParseFiniteFloat(vm.BeamYieldStrengthPascals, "Yield strength"),
+                ParseFiniteFloat(vm.BeamSafetyFactorTarget, "Target safety factor"));
+            var result = CantileverBeamAnalysis.Analyze(input);
+            var stressMpa = result.MaximumBendingStressPascals / 1e6;
+            var deflectionMm = result.TipDeflectionMeters * 1000;
+            var fos = double.IsPositiveInfinity(result.FactorOfSafety)
+                ? "∞"
+                : result.FactorOfSafety.ToString("0.###", CultureInfo.InvariantCulture);
+            var status = result.MeetsTargetSafetyFactor ? "PASS: target safety factor met" : "FAIL: target safety factor not met";
+            var deflectionStatus = result.SmallDeflectionAssumptionSatisfied
+                ? "small-deflection check: within 10% of span"
+                : "WARNING: deflection exceeds 10% of span; linear beam assumptions are unreliable";
+            vm.BeamAnalysisResult =
+                $"Max bending stress: {stressMpa:0.###} MPa\n" +
+                $"Tip deflection: {deflectionMm:0.###} mm\n" +
+                $"Max bending moment: {result.MaximumBendingMomentNewtonMeters:0.###} N·m\n" +
+                $"Fixed support reaction: {result.FixedSupportReactionNewtons:0.###} N\n" +
+                $"Factor of safety: {fos} · {status}\n{deflectionStatus}";
+            vm.ProjectStatus = "Cantilever beam analytical case calculated. Verify assumptions before using results.";
+        }
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+        {
+            vm.BeamAnalysisResult = $"Analysis rejected: {ex.Message}";
+        }
+    }
+
     private void RepairMesh_Click(object? sender, RoutedEventArgs e)
     {
         var message = Viewport.RepairSelectedMeshes();
