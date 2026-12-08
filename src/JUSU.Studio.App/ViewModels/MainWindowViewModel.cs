@@ -49,6 +49,11 @@ public partial class MainWindowViewModel : ObservableObject
     private string bedTemperature = "60";
 
     [ObservableProperty] private string selectedObjectName = "";
+    [ObservableProperty] private string materialRed = "0.28";
+    [ObservableProperty] private string materialGreen = "0.68";
+    [ObservableProperty] private string materialBlue = "0.88";
+    [ObservableProperty] private string materialMetallic = "0";
+    [ObservableProperty] private string materialRoughness = "0.65";
 
     [ObservableProperty] private string selectedMeasurementUnit = nameof(MeasurementUnit.Millimeter);
     [ObservableProperty] private string selectedSceneUnit = nameof(MeasurementUnit.Millimeter);
