@@ -1577,21 +1577,14 @@ public sealed class GlViewportControl : OpenGlControlBase
                 (float)(current.Y - ProjectToScreen(anchorPosition).Y),
                 (float)(current.X - ProjectToScreen(anchorPosition).X));
             var degrees = (angle - _gizmoStartAngle) * (180f / MathF.PI);
-            var rotationDelta = _gizmoAxis switch
-            {
-                0 => new Vector3(degrees, 0, 0),
-                1 => new Vector3(0, degrees, 0),
-                _ => new Vector3(0, 0, degrees)
-            };
-            var radians = rotationDelta * (MathF.PI / 180f);
-            var rotation = Quaternion.CreateFromYawPitchRoll(radians.Y, radians.X, radians.Z);
+            var rotation = Quaternion.CreateFromAxisAngle(Vector3.Normalize(axis), degrees);
             foreach (var (index, start) in _gizmoStartTransforms)
             {
                 var relative = start.Position - anchorPosition;
                 _sceneObjects[index].Transform = start with
                 {
                     Position = anchorPosition + Vector3.Transform(relative, rotation),
-                    RotationDegrees = start.RotationDegrees + rotationDelta
+                    RotationDegrees = CoordinateSystemService.ApplyWorldRotation(start, axis, degrees).RotationDegrees
                 };
             }
         }
