@@ -14,7 +14,7 @@ public sealed class MeshEditingServiceTests
 
         // Original 12 triangles: two selected faces are replaced by two cap
         // triangles and eight wall triangles.
-        Assert.Equal(18, result.Vertices.Count / 3);
+        Assert.Equal(20, result.Vertices.Count / 3);
         Assert.Contains(result.Vertices, vertex => vertex.Z > 2.49f);
         Assert.Equal(0, MeshQualityAnalyzer.Analyze(result).DegenerateTriangleCount);
     }
