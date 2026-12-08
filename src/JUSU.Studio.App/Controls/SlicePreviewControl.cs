@@ -46,10 +46,11 @@ public sealed class SlicePreviewControl : Control
         var layer = _result.Layers[Math.Clamp(_layerIndex, 0, _result.Layers.Count - 1)];
         var perimeterPen = new Pen(new SolidColorBrush(Color.Parse("#F2A65A")), 2.0);
         var infillPen = new Pen(new SolidColorBrush(Color.Parse("#62C7B5")), 1.25);
+        var skinPen = new Pen(new SolidColorBrush(Color.Parse("#A78BFA")), 1.5);
         foreach (var path in layer.Paths)
         {
             if (path.Points.Count < 2) continue;
-            var pen = path.IsInfill ? infillPen : perimeterPen;
+            var pen = path.IsSolidSkin ? skinPen : path.IsInfill ? infillPen : perimeterPen;
             for (var i = 0; i < path.Points.Count - 1; i++)
                 context.DrawLine(pen, Map(path.Points[i]), Map(path.Points[i + 1]));
             if (path.Closed)
