@@ -21,6 +21,7 @@ public sealed class MainView : UserControl
     private readonly Border _buildPanel;
     private readonly Border _scenePanel;
     private readonly Border _printPanel;
+    private readonly List<Button> _navigationButtons = [];
     private SceneObject? _selected;
     private int _nextObject = 1;
 
@@ -61,9 +62,9 @@ public sealed class MainView : UserControl
             ColumnDefinitions = new ColumnDefinitions("*,*,*"),
             Margin = new Thickness(14, 0, 14, 12)
         };
-        navigation.Children.Add(NavButton("Build", 0, () => ShowWorkspace("Build")));
-        navigation.Children.Add(NavButton("Scene", 1, () => ShowWorkspace("Scene")));
-        navigation.Children.Add(NavButton("Print", 2, () => ShowWorkspace("Print")));
+        navigation.Children.Add(NavButton("Build", 0, "Build"));
+        navigation.Children.Add(NavButton("Scene", 1, "Scene"));
+        navigation.Children.Add(NavButton("Print", 2, "Print"));
         Grid.SetRow(navigation, 1);
         root.Children.Add(navigation);
 
@@ -90,8 +91,8 @@ public sealed class MainView : UserControl
         root.Children.Add(footer);
 
         Content = root;
-        ShowWorkspace("Build");
         AddObject("Cube", PrimitiveFactory.CreateCube());
+        ShowWorkspace("Build");
     }
 
     private Border CreateBuildPanel()
@@ -100,7 +101,7 @@ public sealed class MainView : UserControl
         stack.Children.Add(SectionTitle("3D WORKSPACE"));
         stack.Children.Add(new Border
         {
-            Height = 260,
+            Height = 220,
             Background = Brush("#0B1220"),
             BorderBrush = Brush("#334155"),
             BorderThickness = new Thickness(1),
@@ -108,27 +109,40 @@ public sealed class MainView : UserControl
             Padding = new Thickness(8),
             Child = _preview
         });
+
+        var viewTools = new UniformGrid { Columns = 3 };
+        viewTools.Children.Add(ActionButton("− Zoom", _preview.ZoomOut));
+        viewTools.Children.Add(ActionButton("Reset view", _preview.ResetView));
+        viewTools.Children.Add(ActionButton("+ Zoom", _preview.ZoomIn));
+        stack.Children.Add(viewTools);
+        stack.Children.Add(new TextBlock
+        {
+            Text = "Drag across the preview to rotate the model. Use the controls to zoom or reset the camera.",
+            Foreground = Brush("#94A3B8"),
+            TextWrapping = TextWrapping.Wrap,
+            FontSize = 12
+        });
         stack.Children.Add(new TextBlock
         {
             Text = "Add a primitive",
             Foreground = Brush("#D7DFEC"),
             FontWeight = FontWeight.SemiBold
         });
-        var buttons = new UniformGrid { Columns = 4 };
-        buttons.Children.Add(ActionButton("Cube", () => AddObject("Cube", PrimitiveFactory.CreateCube())));
-        buttons.Children.Add(ActionButton("Sphere", () => AddObject("Sphere", PrimitiveFactory.CreateUvSphere())));
-        buttons.Children.Add(ActionButton("Cylinder", () => AddObject("Cylinder", PrimitiveFactory.CreateCylinder())));
-        buttons.Children.Add(ActionButton("Plane", () => AddObject("Plane", PrimitiveFactory.CreatePlane())));
+        var buttons = new UniformGrid { Columns = 2 };
+        buttons.Children.Add(ActionButton("＋ Cube", () => AddObject("Cube", PrimitiveFactory.CreateCube())));
+        buttons.Children.Add(ActionButton("＋ Sphere", () => AddObject("Sphere", PrimitiveFactory.CreateUvSphere())));
+        buttons.Children.Add(ActionButton("＋ Cylinder", () => AddObject("Cylinder", PrimitiveFactory.CreateCylinder())));
+        buttons.Children.Add(ActionButton("＋ Plane", () => AddObject("Plane", PrimitiveFactory.CreatePlane())));
         stack.Children.Add(buttons);
         stack.Children.Add(_selectedName);
         stack.Children.Add(new TextBlock
         {
-            Text = "Use Scene to select objects and make basic position adjustments.",
+            Text = "Select and position objects in the Scene workspace.",
             Foreground = Brush("#94A3B8"),
             TextWrapping = TextWrapping.Wrap,
             FontSize = 12
         });
-        return Panel(stack);
+        return Panel(new ScrollViewer { Content = stack });
     }
 
     private Border CreateScenePanel()
@@ -173,12 +187,19 @@ public sealed class MainView : UserControl
             Padding = new Thickness(12),
             Child = new TextBlock
             {
-                Text = "Preview build: model editing is available. Full mobile slicing controls and G-code export are not enabled in this first milestone.",
+                Text = "Preview milestone: model editing is available. Slicing settings, printer profiles, G-code preview, and export are not available yet.",
                 Foreground = Brush("#BFDBFE"),
                 TextWrapping = TextWrapping.Wrap
             }
         });
-        return Panel(stack);
+        stack.Children.Add(new TextBlock
+        {
+            Text = "These controls will be enabled when the mobile slicer is connected and validated. No print file is generated by this screen yet.",
+            Foreground = Brush("#94A3B8"),
+            TextWrapping = TextWrapping.Wrap,
+            FontSize = 12
+        });
+        return Panel(new ScrollViewer { Content = stack });
     }
 
     private void AddObject(string name, MeshData mesh)
@@ -198,6 +219,7 @@ public sealed class MainView : UserControl
         _preview.InvalidateVisual();
         _selectedName.Text = item.Name;
         _status.Text = $"Selected {item.Name} · {item.Mesh.Vertices.Count / 3} triangles";
+        RefreshObjectList();
     }
 
     private void RefreshObjectList()
@@ -240,12 +262,22 @@ public sealed class MainView : UserControl
         _buildPanel.IsVisible = workspace == "Build";
         _scenePanel.IsVisible = workspace == "Scene";
         _printPanel.IsVisible = workspace == "Print";
+
+        for (var i = 0; i < _navigationButtons.Count; i++)
+        {
+            var selected = (i == 0 && workspace == "Build")
+                || (i == 1 && workspace == "Scene")
+                || (i == 2 && workspace == "Print");
+            _navigationButtons[i].Background = Brush(selected ? "#4F46E5" : "#263449");
+            _navigationButtons[i].FontWeight = selected ? FontWeight.Bold : FontWeight.Normal;
+        }
     }
 
-    private static Button NavButton(string title, int column, Action action)
+    private Button NavButton(string title, int column, string workspace)
     {
-        var button = ActionButton(title, action);
+        var button = ActionButton(title, () => ShowWorkspace(workspace));
         Grid.SetColumn(button, column);
+        _navigationButtons.Add(button);
         return button;
     }
 
@@ -286,6 +318,11 @@ public sealed class MainView : UserControl
 public sealed class MeshPreviewControl : Control
 {
     private MeshData? _mesh;
+    private Point? _lastPointerPosition;
+    private double _yaw = -0.55;
+    private double _pitch = 0.35;
+    private double _zoom = 0.62;
+
     public MeshData? Mesh
     {
         get => _mesh;
@@ -294,6 +331,67 @@ public sealed class MeshPreviewControl : Control
 
     public Vector3 Offset { get; set; }
 
+    public MeshPreviewControl()
+    {
+        ClipToBounds = true;
+        PointerPressed += OnPointerPressed;
+        PointerMoved += OnPointerMoved;
+        PointerReleased += OnPointerReleased;
+        PointerWheelChanged += OnPointerWheelChanged;
+    }
+
+    public void ZoomIn()
+    {
+        _zoom = Math.Min(1.25, _zoom + 0.08);
+        InvalidateVisual();
+    }
+
+    public void ZoomOut()
+    {
+        _zoom = Math.Max(0.18, _zoom - 0.08);
+        InvalidateVisual();
+    }
+
+    public void ResetView()
+    {
+        _yaw = -0.55;
+        _pitch = 0.35;
+        _zoom = 0.62;
+        InvalidateVisual();
+    }
+
+    private void OnPointerPressed(object? sender, PointerPressedEventArgs e)
+    {
+        _lastPointerPosition = e.GetPosition(this);
+        e.Pointer.Capture(this);
+        e.Handled = true;
+    }
+
+    private void OnPointerMoved(object? sender, PointerEventArgs e)
+    {
+        if (_lastPointerPosition is not Point previous) return;
+        var current = e.GetPosition(this);
+        _yaw += (current.X - previous.X) * 0.012;
+        _pitch = Math.Clamp(_pitch + (current.Y - previous.Y) * 0.012, -1.35, 1.35);
+        _lastPointerPosition = current;
+        InvalidateVisual();
+        e.Handled = true;
+    }
+
+    private void OnPointerReleased(object? sender, PointerReleasedEventArgs e)
+    {
+        _lastPointerPosition = null;
+        e.Pointer.Capture(null);
+        e.Handled = true;
+    }
+
+    private void OnPointerWheelChanged(object? sender, PointerWheelEventArgs e)
+    {
+        _zoom = Math.Clamp(_zoom + e.Delta.Y * 0.05, 0.18, 1.25);
+        InvalidateVisual();
+        e.Handled = true;
+    }
+
     public override void Render(DrawingContext context)
     {
         base.Render(context);
@@ -301,7 +399,7 @@ public sealed class MeshPreviewControl : Control
         if (bounds.Width <= 0 || bounds.Height <= 0) return;
 
         var center = new Point(bounds.Width / 2, bounds.Height / 2);
-        var scale = Math.Min(bounds.Width, bounds.Height) * 0.62;
+        var scale = Math.Min(bounds.Width, bounds.Height) * _zoom;
         var gridPen = new Pen(Brush("#26364B"), 1);
         for (var i = -3; i <= 3; i++)
         {
@@ -325,11 +423,18 @@ public sealed class MeshPreviewControl : Control
         }
     }
 
-    private static Point Project(Vector3 v, Point center, double scale)
+    private Point Project(Vector3 v, Point center, double scale)
     {
-        var x = (v.X - v.Z * 0.55f) * scale;
-        var y = (-v.Y + v.Z * 0.35f) * scale;
-        return new Point(center.X + x, center.Y + y);
+        var cosYaw = Math.Cos(_yaw);
+        var sinYaw = Math.Sin(_yaw);
+        var x = v.X * cosYaw - v.Z * sinYaw;
+        var z = v.X * sinYaw + v.Z * cosYaw;
+        var cosPitch = Math.Cos(_pitch);
+        var sinPitch = Math.Sin(_pitch);
+        var y = v.Y * cosPitch - z * sinPitch;
+        var depth = v.Y * sinPitch + z * cosPitch;
+        return new Point(center.X + (x - depth * 0.12) * scale,
+            center.Y - y * scale);
     }
 
     private static SolidColorBrush Brush(string color) => new(Color.Parse(color));
