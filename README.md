@@ -18,7 +18,7 @@ Active development on a modular .NET 8+ and Avalonia architecture. Implemented f
 - Undo/redo snapshots that preserve scene IDs, parent links, groups, and work planes.
 - Native `.jusu` project format v5, with backward reading support for v1–v4.
 - Parent-aware measurements, slicing, and OBJ/STL/GLB geometry export.
-- Construction work planes, coordinate spaces, grid snapping, mesh validation, repair, and G-code validation.
+- Construction work planes, coordinate spaces, grid snapping, structured mesh preflight (finite/degenerate triangles, duplicate faces, boundary/non-manifold edges, and local winding consistency), repair, and G-code validation.
 - Triangle-face extrusion for consistently oriented coplanar face selections, including side-wall generation.
 - Triangle-face inset with inner caps and border geometry.
 - Manifold edge bevel/chamfer with generated transition strips.
