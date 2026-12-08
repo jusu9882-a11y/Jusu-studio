@@ -55,6 +55,9 @@ public partial class MainWindowViewModel : ObservableObject
     [ObservableProperty] private string measurementDimensions = "—";
     [ObservableProperty] private string measurementCenter = "—";
     [ObservableProperty] private string measurementDiagonal = "—";
+    [ObservableProperty] private string measurementSurfaceArea = "—";
+    [ObservableProperty] private string measurementEnclosedVolume = "—";
+    [ObservableProperty] private string measurementSolidStatus = "—";
     [ObservableProperty] private string measurementVertexCount = "—";
     [ObservableProperty] private string pointToPointDistance = "No points selected";
     [ObservableProperty] private string pointMeasurementStatus = "Start measuring, then click two mesh vertices.";
