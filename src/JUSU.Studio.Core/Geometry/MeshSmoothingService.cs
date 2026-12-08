@@ -55,6 +55,8 @@ public static class MeshSmoothingService
         var boundary = new HashSet<int>();
         foreach (var (edge, count) in edgeUse)
         {
+            if (count > 2)
+                throw new ArgumentException("Smoothing does not accept non-manifold edges.", nameof(mesh));
             if (count == 1)
             {
                 boundary.Add(edge.A);
@@ -80,6 +82,12 @@ public static class MeshSmoothingService
         }
 
         var output = triangleIndices.Select(index => current[index]).ToArray();
+        for (var i = 0; i < output.Length; i += 3)
+        {
+            var cross = Vector3.Cross(output[i + 1] - output[i], output[i + 2] - output[i]);
+            if (!Finite(cross) || cross.LengthSquared() <= 1e-20f)
+                throw new InvalidOperationException("Smoothing would collapse a triangle; reduce the strength or iteration count.");
+        }
         return new MeshData($"{mesh.Name} (Smoothed)", output);
 
         void AddEdge(int first, int second)
