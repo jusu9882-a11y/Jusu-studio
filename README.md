@@ -8,7 +8,23 @@ Powered by **JUSU TECH TEAM**.
 
 ## Project status
 
-Early development. The repository is being established around a modular .NET 8+ and Avalonia architecture. Features will be marked complete only when implemented and tested.
+Active development on a modular .NET 8+ and Avalonia architecture. Implemented features are listed separately from planned work and are accepted only after automated build and test verification.
+
+### Implemented foundation
+
+- Avalonia desktop shell and interactive OpenGL viewport.
+- Scene objects with stable IDs, parent-child hierarchy, parent-relative transforms, and world-transform resolution.
+- Expandable/collapsible hierarchy tree, parent/unparent controls, inherited visibility and locking.
+- Undo/redo snapshots that preserve scene IDs, parent links, groups, and work planes.
+- Native `.jusu` project format v5, with backward reading support for v1–v4.
+- Parent-aware measurements, slicing, and OBJ/STL/GLB geometry export.
+- Construction work planes, coordinate spaces, grid snapping, mesh validation, repair, and G-code validation.
+
+### Current limitations
+
+- Scene transforms use position, Euler rotation, and positive scale (TRS). Reparenting or world-space edits that would require an unrepresentable shear are rejected rather than silently changing geometry.
+- This is not yet a certified engineering analysis tool. Structural simulation, advanced CAD kernels, STEP/IGES exchange, advanced surfacing, and printer-device management remain planned work.
+- Build success does not replace real-world testing across supported operating systems, graphics hardware, printers, and engineering models.
 
 ## Planned modules
 
