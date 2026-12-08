@@ -62,6 +62,11 @@
           <Button Content="Move Gizmo" CommandParameter="Move" Click="GizmoMode_Click" />
           <Button Content="Rotate Gizmo" CommandParameter="Rotate" Click="GizmoMode_Click" />
           <Button Content="Scale Gizmo" CommandParameter="Scale" Click="GizmoMode_Click" />
+          <TextBlock Text="Transform space" VerticalAlignment="Center" />
+          <ComboBox x:Name="TransformSpaceSelector" Width="100" SelectedIndex="0" SelectionChanged="TransformSpace_SelectionChanged">
+            <ComboBoxItem Content="World" />
+            <ComboBoxItem Content="Local" />
+          </ComboBox>
           <Button Content="Frame Selected" Click="FrameSelected_Click" />
           <Button Content="Frame Selection" Click="FrameSelection_Click" />
           <Button Content="Frame All" Click="FrameAll_Click" />
