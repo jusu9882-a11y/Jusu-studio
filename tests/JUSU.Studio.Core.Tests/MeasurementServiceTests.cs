@@ -142,4 +142,74 @@ public sealed class MeasurementServiceTests
         Assert.Throws<ArgumentException>(() =>
             MeasurementService.Distance(Vector3.Zero, new Vector3(float.PositiveInfinity, 0, 0)));
     }
+
+    [Fact]
+    public void MeasurePhysicalProperties_Cube_ReturnsSurfaceAreaAndEnclosedVolume()
+    {
+        var cube = new SceneObject("Cube", PrimitiveFactory.CreateCube());
+
+        var result = MeasurementService.MeasurePhysicalProperties(cube);
+
+        Assert.True(result.IsClosedSolid);
+        Assert.Equal(6d, result.SurfaceArea, 5);
+        Assert.NotNull(result.EnclosedVolume);
+        Assert.Equal(1d, result.EnclosedVolume!.Value, 5);
+    }
+
+    [Fact]
+    public void MeasurePhysicalProperties_OpenPlane_ReturnsAreaWithoutVolume()
+    {
+        var plane = new SceneObject("Plane", PrimitiveFactory.CreatePlane());
+
+        var result = MeasurementService.MeasurePhysicalProperties(plane);
+
+        Assert.False(result.IsClosedSolid);
+        Assert.Null(result.EnclosedVolume);
+        Assert.True(result.SurfaceArea > 0);
+    }
+
+    [Fact]
+    public void MeasurePhysicalProperties_UsesParentComposedWorldTransform()
+    {
+        var parent = new SceneObject("Parent", new MeshData("Parent",
+            [Vector3.Zero, Vector3.UnitX, Vector3.UnitY]))
+        {
+            Transform = new SceneTransform { Scale = new Vector3(2, 2, 2) }
+        };
+        var child = new SceneObject("Child", new MeshData("Child",
+            [Vector3.Zero, Vector3.UnitX, Vector3.UnitY]))
+        {
+            ParentId = parent.Id
+        };
+
+        var result = MeasurementService.MeasurePhysicalProperties([parent, child], child.Id);
+
+        Assert.Equal(2d, result.SurfaceArea, 5);
+        Assert.Null(result.EnclosedVolume);
+    }
+
+    [Theory]
+    [InlineData(100d, MeasurementUnit.Millimeter, MeasurementUnit.Centimeter, 1d)]
+    [InlineData(1d, MeasurementUnit.Meter, MeasurementUnit.Millimeter, 1000000d)]
+    public void ConvertArea_UsesSquaredLengthFactor(double value, MeasurementUnit from, MeasurementUnit to, double expected)
+    {
+        Assert.Equal(expected, MeasurementService.ConvertArea(value, from, to), 5);
+    }
+
+    [Theory]
+    [InlineData(1000d, MeasurementUnit.Millimeter, MeasurementUnit.Centimeter, 1d)]
+    [InlineData(1d, MeasurementUnit.Meter, MeasurementUnit.Millimeter, 1000000000d)]
+    public void ConvertVolume_UsesCubedLengthFactor(double value, MeasurementUnit from, MeasurementUnit to, double expected)
+    {
+        Assert.Equal(expected, MeasurementService.ConvertVolume(value, from, to), 5);
+    }
+
+    [Fact]
+    public void ConvertAreaAndVolume_RejectNegativeValues()
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            MeasurementService.ConvertArea(-1, MeasurementUnit.Millimeter, MeasurementUnit.Meter));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            MeasurementService.ConvertVolume(-1, MeasurementUnit.Millimeter, MeasurementUnit.Meter));
+    }
 }
