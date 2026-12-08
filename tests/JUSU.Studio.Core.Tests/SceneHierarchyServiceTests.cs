@@ -37,7 +37,9 @@ public sealed class SceneHierarchyServiceTests
     public void SetParent_PreservesWorldPositionAndRotation()
     {
         var parent = CreateObject("Parent", new Vector3(10, 0, 0));
+        parent.Transform = parent.Transform with { RotationDegrees = new Vector3(10, 25, 15), Scale = new Vector3(1.5f, 1.5f, 1.5f) };
         var child = CreateObject("Child", new Vector3(3, 4, 5));
+        child.Transform = child.Transform with { RotationDegrees = new Vector3(5, 10, 20) };
         var before = SceneHierarchyService.GetWorldMatrix([parent, child], child.Id);
 
         SceneHierarchyService.SetParent([parent, child], child.Id, parent.Id);
@@ -92,12 +94,34 @@ public sealed class SceneHierarchyServiceTests
     }
 
     [Fact]
+    public void DescendantIds_ReturnsEveryNestedChild()
+    {
+        var root = CreateObject("Root", Vector3.Zero);
+        var child = CreateObject("Child", Vector3.One) { ParentId = root.Id };
+        var grandchild = CreateObject("Grandchild", Vector3.One) { ParentId = child.Id };
+
+        var descendants = SceneHierarchyService.GetDescendantIds([root, child, grandchild], root.Id);
+
+        Assert.Equal(new HashSet<Guid> { child.Id, grandchild.Id }, descendants);
+    }
+
+    [Fact]
+    public void HiddenAndLockedState_IsInheritedFromAncestors()
+    {
+        var root = CreateObject("Root", Vector3.Zero) { IsHidden = true, IsLocked = true };
+        var child = CreateObject("Child", Vector3.One) { ParentId = root.Id };
+
+        Assert.True(SceneHierarchyService.IsEffectivelyHidden([root, child], child.Id));
+        Assert.True(SceneHierarchyService.IsEffectivelyLocked([root, child], child.Id));
+    }
+
+    [Fact]
     public void SetParent_RejectsUnrepresentableShearWithoutChangingParent()
     {
         var parent = CreateObject("Parent", Vector3.Zero);
         parent.Transform = parent.Transform with { Scale = new Vector3(2, 1, 1), RotationDegrees = new Vector3(0, 0, 45) };
         var child = CreateObject("Child", Vector3.One);
-        child.Transform = child.Transform with { RotationDegrees = new Vector3(0, 0, 45) };
+        child.Transform = child.Transform with { RotationDegrees = new Vector3(0, 0, 90) };
         var oldTransform = child.Transform;
 
         var result = Record.Exception(() => SceneHierarchyService.SetParent([parent, child], child.Id, parent.Id));
