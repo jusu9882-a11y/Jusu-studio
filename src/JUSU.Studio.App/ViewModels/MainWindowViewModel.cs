@@ -26,6 +26,12 @@ public partial class MainWindowViewModel : ObservableObject
     private string infillDensity = "15";
 
     [ObservableProperty]
+    private string bottomSolidLayers = "3";
+
+    [ObservableProperty]
+    private string topSolidLayers = "3";
+
+    [ObservableProperty]
     private string selectedInfillPattern = nameof(InfillPattern.Lines);
 
     public string[] InfillPatterns { get; } = Enum.GetNames<InfillPattern>();
@@ -131,6 +137,8 @@ public partial class MainWindowViewModel : ObservableObject
             !TryFloat(NozzleDiameter, "Nozzle diameter", out var nozzle, out error) ||
             !TryFloat(FilamentDiameter, "Filament diameter", out var filament, out error) ||
             !TryFloat(InfillDensity, "Infill density", out var infillPercent, out error) ||
+            !TryInt(BottomSolidLayers, "Bottom solid layers", out var bottomLayers, out error) ||
+            !TryInt(TopSolidLayers, "Top solid layers", out var topLayers, out error) ||
             !TryFloat(PrintSpeed, "Print speed", out var speed, out error) ||
             !TryFloat(TravelSpeed, "Travel speed", out var travel, out error) ||
             !TryFloat(BedWidth, "Bed width", out var width, out error) ||
@@ -145,6 +153,8 @@ public partial class MainWindowViewModel : ObservableObject
             NozzleDiameter = nozzle,
             FilamentDiameter = filament,
             InfillDensity = infillPercent / 100f,
+            BottomSolidLayers = bottomLayers,
+            TopSolidLayers = topLayers,
             InfillPattern = Enum.Parse<InfillPattern>(SelectedInfillPattern, ignoreCase: false),
             PrintSpeed = speed,
             TravelSpeed = travel,
