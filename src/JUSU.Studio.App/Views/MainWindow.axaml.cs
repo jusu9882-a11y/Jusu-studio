@@ -948,17 +948,23 @@ public partial class MainWindow : Window
             vm.ProjectStatus = Viewport.InspectSelectedTopology();
     }
 
-    private void ExtrudeFaces_Click(object? sender, RoutedEventArgs e) =>
+    private void ExtrudeFaces_Click(object? sender, RoutedEventArgs e)
+    {
         RunCadEdit(() => Viewport.ExtrudeSelectedFaces(ParseIndices(CadFaceIndicesInput.Text),
             ParseFiniteFloat(CadExtrudeDistanceInput.Text, "Extrusion distance")));
+    }
 
-    private void InsetFaces_Click(object? sender, RoutedEventArgs e) =>
+    private void InsetFaces_Click(object? sender, RoutedEventArgs e)
+    {
         RunCadEdit(() => Viewport.InsetSelectedFaces(ParseIndices(CadFaceIndicesInput.Text),
             ParseFiniteFloat(CadInsetAmountInput.Text, "Inset amount")));
+    }
 
-    private void BevelEdges_Click(object? sender, RoutedEventArgs e) =>
+    private void BevelEdges_Click(object? sender, RoutedEventArgs e)
+    {
         RunCadEdit(() => Viewport.BevelSelectedEdges(ParseIndices(CadEdgeIndicesInput.Text),
             ParseFiniteFloat(CadBevelWidthInput.Text, "Bevel width")));
+    }
 
     private void RunCadEdit(Func<string> edit)
     {
