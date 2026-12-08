@@ -153,6 +153,23 @@ public sealed class SceneProjectSerializerTests
     }
 
     [Fact]
+    public async Task SaveAndLoadProjectAsync_PreservesObjectMaterial()
+    {
+        var item = CreateObject();
+        item.Material = new SceneMaterial(new Vector3(.12f, .34f, .56f), .8f, .2f);
+        await using var stream = new MemoryStream();
+        await SceneProjectSerializer.SaveAsync(stream, [item]);
+        stream.Position = 0;
+
+        var loaded = await SceneProjectSerializer.LoadProjectAsync(stream);
+        var material = Assert.Single(loaded.Objects).Material;
+
+        Assert.Equal(new Vector3(.12f, .34f, .56f), material.BaseColor);
+        Assert.Equal(.8f, material.Metallic);
+        Assert.Equal(.2f, material.Roughness);
+    }
+
+    [Fact]
     public async Task SaveAndLoadProjectAsync_PreservesObjectIdsAndParentLinks()
     {
         var parent = CreateObject();
