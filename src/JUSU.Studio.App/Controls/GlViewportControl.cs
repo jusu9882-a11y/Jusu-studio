@@ -1407,20 +1407,26 @@ public sealed class GlViewportControl : OpenGlControlBase
         var reports = targets.Select(index =>
         {
             var item = _sceneObjects[index];
-            return (item.Name, Report: MeshTopologyAnalyzer.Analyze(item.Mesh));
+            return (item.Name, Report: MeshValidationService.Analyze(item.Mesh));
         }).ToArray();
 
-        var warnings = reports.Where(item =>
-            !item.Report.IsClosedManifold ||
-            item.Report.InconsistentOrientationEdgeCount > 0).ToArray();
-        if (warnings.Length == 0)
-            return $"Topology inspection: {reports.Length} mesh(es) have closed edge incidence and consistent local face winding. Self-intersections, shell nesting, and global outward orientation are not checked.";
+        var invalid = reports.Where(item => !item.Report.IsClosedSolidCandidate).ToArray();
+        if (invalid.Length == 0)
+            return $"Mesh validation passed for {reports.Length} mesh(es): finite, non-degenerate triangles; no duplicate faces; closed manifold topology; consistent local winding. Self-intersections, shell nesting, and global outward orientation are not checked.";
 
-        var details = warnings
-            .Take(3)
-            .Select(item => $"{item.Name}: {item.Report.BoundaryEdgeCount} open edge(s), {item.Report.NonManifoldEdgeCount} non-manifold edge(s), {item.Report.InconsistentOrientationEdgeCount} inconsistent winding edge(s), {item.Report.IgnoredInvalidTriangleCount} invalid triangle(s)");
-        var remaining = warnings.Length > 3 ? $" · and {warnings.Length - 3} more" : "";
-        return $"Topology warnings · {string.Join("; ", details)}{remaining}";
+        var details = invalid.Take(3).Select(item =>
+        {
+            var report = item.Report;
+            return $"{item.Name}: {report.ErrorCount} error(s), {report.WarningCount} warning(s), " +
+                $"{report.Quality.DegenerateTriangleCount} degenerate triangle(s), " +
+                $"{report.Quality.NonFiniteVertexCount} non-finite vertex/vertices, " +
+                $"{report.DuplicateTriangleCount} duplicate face(s), " +
+                $"{report.Topology.BoundaryEdgeCount} boundary edge(s), " +
+                $"{report.Topology.NonManifoldEdgeCount} non-manifold edge(s), " +
+                $"{report.Topology.InconsistentOrientationEdgeCount} winding issue(s)";
+        });
+        var remaining = invalid.Length > 3 ? $" · and {invalid.Length - 3} more" : "";
+        return $"Mesh validation findings · {string.Join("; ", details)}{remaining}. Self-intersections, shell nesting, and global outward orientation are not checked.";
     }
 
     public string ExtrudeSelectedFaces(IEnumerable<int> faceIndices, float distance)
