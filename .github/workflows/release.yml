@@ -116,7 +116,7 @@ jobs:
       - name: Locate and stage APK
         shell: bash
         run: |
-          apk="$(find src/JUSU.Studio.Android/bin/Debug/net8.0-android34.0 -type f \\( -name '*Signed.apk' -o -name '*.apk' \\) | head -n 1)"
+          apk="$(find src/JUSU.Studio.Android/bin/Debug/net8.0-android34.0 -type f \( -name '*Signed.apk' -o -name '*.apk' \) | head -n 1)"
           test -n "$apk"
           mkdir -p android-artifact
           cp "$apk" android-artifact/JUSU-Studio-Android-preview.apk
