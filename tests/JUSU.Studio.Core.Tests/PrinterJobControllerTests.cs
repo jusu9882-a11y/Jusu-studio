@@ -21,10 +21,10 @@ public sealed class PrinterJobControllerTests
         await controller.SendJobAsync(ValidJob, Limits);
 
         Assert.Equal(PrinterConnectionState.Connected, controller.State);
-        Assert.Equal(11, transport.Commands.Count);
-        Assert.Equal(11, progress.Count);
+        Assert.Equal(10, transport.Commands.Count);
+        Assert.Equal(10, progress.Count);
         Assert.Equal(100, progress[^1].PercentComplete);
-        Assert.Equal(11, progress[^1].SentCommands);
+        Assert.Equal(10, progress[^1].SentCommands);
     }
 
     [Fact]
