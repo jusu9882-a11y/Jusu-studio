@@ -82,6 +82,15 @@ public partial class MainWindowViewModel : ObservableObject
     [ObservableProperty] private string selectedWorkPlaneName = "";
     public string[] WorkPlaneNames { get; set; } = [];
 
+    [ObservableProperty] private string dimensionX = "10";
+    [ObservableProperty] private string dimensionY = "10";
+    [ObservableProperty] private string dimensionZ = "10";
+    [ObservableProperty] private string selectedAlignmentAxis = nameof(EngineeringAxis.X);
+    [ObservableProperty] private string selectedMovingAnchor = nameof(BoundsAnchor.Center);
+    [ObservableProperty] private string selectedReferenceAnchor = nameof(BoundsAnchor.Center);
+    public string[] EngineeringAxes { get; } = Enum.GetNames<EngineeringAxis>();
+    public string[] BoundsAnchors { get; } = Enum.GetNames<BoundsAnchor>();
+
     [ObservableProperty] private string selectedTransformSpace = "World";
     public string[] TransformSpaces { get; } = ["World", "Local", "Work Plane"];
 
