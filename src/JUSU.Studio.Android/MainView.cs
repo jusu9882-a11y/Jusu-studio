@@ -2,6 +2,7 @@ using System.Numerics;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Shapes;
+using Avalonia.Controls.Primitives;
 using Avalonia.Media;
 using Avalonia.Layout;
 using Avalonia.Input;
