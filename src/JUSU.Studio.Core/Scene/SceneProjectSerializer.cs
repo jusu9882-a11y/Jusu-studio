@@ -216,6 +216,8 @@ public static class SceneProjectSerializer
         {
             if (item is null)
                 throw new InvalidDataException("A scene cannot contain a null object.");
+            if (item.Material is null)
+                throw new InvalidDataException("A scene object must have a valid material.");
 
             var vertexCount = item.Mesh.Vertices.Count;
             if (vertexCount == 0 || vertexCount % 3 != 0 ||
