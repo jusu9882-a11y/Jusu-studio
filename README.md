@@ -81,3 +81,10 @@ The desktop shell provides focused Build, Scene and Print workspaces. Each works
 ### Project reliability and recovery
 
 Local `.jusu` saves are written to a temporary file in the destination directory, flushed to disk, and then atomically replace the destination. Before replacing an existing project, the previous file is retained as `.jusu.bak`. If opening a local project fails validation or parsing, the application attempts to open that backup and reports when recovery succeeds. A failed or cancelled write leaves the original project untouched. Non-local storage-provider locations retain the provider's normal write behavior and do not receive this local-file backup guarantee.
+
+
+### Performance and quality (Round 17)
+
+The viewport now builds scene geometry into an exactly sized interleaved GPU buffer rather than growing a `List<float>` and copying it to an array on every scene rebuild. Buffer construction is centralized in `SceneMeshBufferBuilder`, which resolves parent-composed transforms, filters effectively hidden objects, preserves per-object material parameters and selection highlighting, and validates scene hierarchy before producing upload data. GPU uploads use dynamic buffer usage because edits frequently rebuild the scene geometry.
+
+Automated regression tests verify exact buffer sizing, transformed positions, normals, material channels, hidden-object filtering, selection highlighting, parent transforms, invalid hierarchy rejection, and a larger multi-object scene. This is a targeted CPU-side allocation and correctness improvement, not a claim of a measured frames-per-second gain on physical GPUs. Hardware-specific profiling and further work such as frustum culling, incremental per-object GPU buffers, instancing, and background mesh preparation remain future optimizations.
