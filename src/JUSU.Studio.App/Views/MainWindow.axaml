@@ -268,6 +268,19 @@
                   <TextBlock Text="Enclosed volume" Foreground="#929DB2" FontSize="10" />
                   <TextBlock Text="{Binding MeasurementEnclosedVolume}" Foreground="#D5DBE7" TextWrapping="Wrap" />
                   <TextBlock Text="{Binding MeasurementSolidStatus}" Foreground="#7E899D" FontSize="10" TextWrapping="Wrap" />
+                  <Separator Margin="0,8" />
+                  <TextBlock Text="CANTILEVER BEAM ANALYSIS (SI UNITS)" Foreground="#AAB3C5" FontSize="11" FontWeight="Bold" />
+                  <TextBlock Text="Ideal fixed-free rectangular beam with a transverse tip load. Length/section in metres, load in newtons, modulus and yield strength in pascals." Foreground="#7E899D" FontSize="10" TextWrapping="Wrap" />
+                  <TextBox Text="{Binding BeamLengthMeters, Mode=TwoWay}" Watermark="Length (m)" />
+                  <TextBox Text="{Binding BeamWidthMeters, Mode=TwoWay}" Watermark="Width (m)" />
+                  <TextBox Text="{Binding BeamHeightMeters, Mode=TwoWay}" Watermark="Height (m)" />
+                  <TextBox Text="{Binding BeamYoungsModulusPascals, Mode=TwoWay}" Watermark="Young's modulus (Pa)" />
+                  <TextBox Text="{Binding BeamTipLoadNewtons, Mode=TwoWay}" Watermark="Tip load (N)" />
+                  <TextBox Text="{Binding BeamYieldStrengthPascals, Mode=TwoWay}" Watermark="Yield strength (Pa)" />
+                  <TextBox Text="{Binding BeamSafetyFactorTarget, Mode=TwoWay}" Watermark="Target safety factor" />
+                  <Button Content="Run Cantilever Analysis" Click="RunBeamAnalysis_Click" />
+                  <TextBlock Text="{Binding BeamAnalysisResult}" Foreground="#D5DBE7" TextWrapping="Wrap" />
+                  <TextBlock Text="Analytical beam idealisation only; not 3D FEA, fatigue, buckling, joints, or design certification." Foreground="#E0B36D" FontSize="10" TextWrapping="Wrap" />
                   <Separator Margin="0,6" />
                   <TextBlock Text="TWO-POINT DISTANCE" Foreground="#AAB3C5" FontSize="11" FontWeight="Bold" />
                   <Button x:Name="MeasureTwoPointsButton" Content="Measure Two Points" Click="MeasureTwoPoints_Click" />
