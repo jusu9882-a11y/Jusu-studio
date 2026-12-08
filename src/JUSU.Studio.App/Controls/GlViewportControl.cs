@@ -1422,6 +1422,34 @@ public sealed class GlViewportControl : OpenGlControlBase
         return $"Beveled selected edge(s) on {_sceneObjects[index].Name}. Undo is available.";
     }
 
+    public string MoveSelectedVertices(IEnumerable<int> vertexIndices, Vector3 offset)
+    {
+        if (!HasSelection || _selectedObjectIndices.Count != 1) return "Select exactly one mesh object.";
+        var index = _selectedObjectIndex;
+        if (SceneHierarchyService.IsEffectivelyLocked(_sceneObjects, _sceneObjects[index].Id))
+            return "Vertex movement blocked: unlock the selected object and its parents first.";
+        var edited = MeshVertexEditingService.MoveVertices(_sceneObjects[index].Mesh, vertexIndices, offset);
+        SaveUndoState();
+        _sceneObjects[index].Mesh = edited;
+        RebuildSceneMesh();
+        SceneChanged?.Invoke(this, EventArgs.Empty);
+        return $"Moved selected vertex position(s) on {_sceneObjects[index].Name}. Undo is available.";
+    }
+
+    public string ScaleSelectedVertices(IEnumerable<int> vertexIndices, float factor)
+    {
+        if (!HasSelection || _selectedObjectIndices.Count != 1) return "Select exactly one mesh object.";
+        var index = _selectedObjectIndex;
+        if (SceneHierarchyService.IsEffectivelyLocked(_sceneObjects, _sceneObjects[index].Id))
+            return "Vertex scaling blocked: unlock the selected object and its parents first.";
+        var edited = MeshVertexEditingService.ScaleVertices(_sceneObjects[index].Mesh, vertexIndices, factor);
+        SaveUndoState();
+        _sceneObjects[index].Mesh = edited;
+        RebuildSceneMesh();
+        SceneChanged?.Invoke(this, EventArgs.Empty);
+        return $"Scaled selected vertex position(s) on {_sceneObjects[index].Name}. Undo is available.";
+    }
+
     public string ApplyBooleanToSelection(string operation)
     {
         if (operation is not ("Union" or "Subtract" or "Intersect"))
