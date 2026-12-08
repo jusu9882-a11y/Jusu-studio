@@ -77,6 +77,15 @@ public partial class MainWindow : Window
         SyncMeasurementInspector();
     }
 
+    private void InspectorTransformSpace_SelectionChanged(object? sender, SelectionChangedEventArgs e)
+    {
+        if (DataContext is not MainWindowViewModel vm) return;
+        Viewport.SetTransformSpace(vm.SelectedTransformSpace == "Local"
+            ? JUSU.Studio.Core.Scene.TransformSpace.Local
+            : JUSU.Studio.Core.Scene.TransformSpace.World);
+        SyncTransformInspector();
+    }
+
     private void SyncTransformInspector()
     {
         if (DataContext is not MainWindowViewModel vm) return;
@@ -84,9 +93,12 @@ public partial class MainWindow : Window
         if (!string.IsNullOrWhiteSpace(Viewport.SelectedGroupName))
             vm.GroupName = Viewport.SelectedGroupName;
         if (Viewport.SelectedTransform is not { } transform) return;
-        vm.PositionX = transform.Position.X.ToString("0.###", CultureInfo.InvariantCulture);
-        vm.PositionY = transform.Position.Y.ToString("0.###", CultureInfo.InvariantCulture);
-        vm.PositionZ = transform.Position.Z.ToString("0.###", CultureInfo.InvariantCulture);
+        var inspectorPosition = vm.SelectedTransformSpace == "Local"
+            ? CoordinateSystemService.WorldDirectionToLocal(transform.Position, transform)
+            : transform.Position;
+        vm.PositionX = inspectorPosition.X.ToString("0.###", CultureInfo.InvariantCulture);
+        vm.PositionY = inspectorPosition.Y.ToString("0.###", CultureInfo.InvariantCulture);
+        vm.PositionZ = inspectorPosition.Z.ToString("0.###", CultureInfo.InvariantCulture);
         vm.RotationX = transform.RotationDegrees.X.ToString("0.###", CultureInfo.InvariantCulture);
         vm.RotationY = transform.RotationDegrees.Y.ToString("0.###", CultureInfo.InvariantCulture);
         vm.RotationZ = transform.RotationDegrees.Z.ToString("0.###", CultureInfo.InvariantCulture);
@@ -589,6 +601,8 @@ public partial class MainWindow : Window
         }
         try
         {
+            if (vm.SelectedTransformSpace == "Local")
+                position = CoordinateSystemService.LocalDirectionToWorld(position, Viewport.SelectedTransform!);
             var applied = Viewport.SetSelectionTransform(new SceneTransform
             {
                 Position = position,
