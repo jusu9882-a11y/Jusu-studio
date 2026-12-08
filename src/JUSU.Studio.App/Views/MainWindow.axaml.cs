@@ -41,6 +41,7 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        RunBeamAnalysisButton.Click += RunBeamAnalysis_Click;
         GridSnapCheckBox.Click += GridSnap_Changed;
         GridSnapIncrementSelector.SelectionChanged += GridSnapIncrement_SelectionChanged;
         Viewport.SceneChanged += (_, _) => RefreshObjectSelector();
