@@ -66,7 +66,7 @@ public sealed class GlViewportControl : OpenGlControlBase
         if (!Enum.IsDefined(plane)) throw new ArgumentOutOfRangeException(nameof(plane));
         if (!float.IsFinite(offset)) throw new ArgumentOutOfRangeException(nameof(offset));
         var indices = _selectedObjectIndices.OrderBy(index => index).ToArray();
-        if (indices.Length == 0 || indices.Any(index => index < 0 || index >= _sceneObjects.Count || _sceneObjects[index].IsLocked))
+        if (indices.Length == 0 || indices.Any(index => index < 0 || index >= _sceneObjects.Count || SceneHierarchyService.IsEffectivelyLocked(_sceneObjects, _sceneObjects[index].Id)))
             return false;
 
         var projected = indices.Select(index =>
@@ -86,7 +86,7 @@ public sealed class GlViewportControl : OpenGlControlBase
     {
         var normalized = ConstructionPlaneService.Create(plane.Origin, plane.Normal);
         var indices = _selectedObjectIndices.OrderBy(index => index).ToArray();
-        if (indices.Length == 0 || indices.Any(index => index < 0 || index >= _sceneObjects.Count || _sceneObjects[index].IsLocked))
+        if (indices.Length == 0 || indices.Any(index => index < 0 || index >= _sceneObjects.Count || SceneHierarchyService.IsEffectivelyLocked(_sceneObjects, _sceneObjects[index].Id)))
             return false;
         var projected = indices.Select(index =>
             (Index: index, Position: ConstructionPlaneService.ProjectPoint(_sceneObjects[index].Transform.Position, normalized)))
@@ -104,7 +104,7 @@ public sealed class GlViewportControl : OpenGlControlBase
         if (!float.IsFinite(target.X) || !float.IsFinite(target.Y) || !float.IsFinite(target.Z))
             throw new ArgumentOutOfRangeException(nameof(target), "Placement coordinates must be finite.");
         var indices = _selectedObjectIndices.OrderBy(index => index).ToArray();
-        if (indices.Length == 0 || indices.Any(index => index < 0 || index >= _sceneObjects.Count || _sceneObjects[index].IsLocked))
+        if (indices.Length == 0 || indices.Any(index => index < 0 || index >= _sceneObjects.Count || SceneHierarchyService.IsEffectivelyLocked(_sceneObjects, _sceneObjects[index].Id)))
             return false;
         var anchorIndex = indices[0];
         var delta = target - _sceneObjects[anchorIndex].Transform.Position;
@@ -337,7 +337,7 @@ public sealed class GlViewportControl : OpenGlControlBase
     public string? SelectedGroupName => HasSelection ? _sceneObjects[_selectedObjectIndex].GroupName : null;
     public string? SelectedObjectName => HasSelection ? _sceneObjects[_selectedObjectIndex].Name : null;
     public bool SelectedGroupIsHidden => HasSelection && !string.IsNullOrWhiteSpace(SelectedGroupName) && _sceneObjects.Where(item => item.GroupName == SelectedGroupName).All(item => item.IsHidden);
-    public bool SelectedGroupIsLocked => HasSelection && !string.IsNullOrWhiteSpace(SelectedGroupName) && _sceneObjects.Where(item => item.GroupName == SelectedGroupName).All(item => item.IsLocked);
+    public bool SelectedGroupIsLocked => HasSelection && !string.IsNullOrWhiteSpace(SelectedGroupName) && _sceneObjects.Where(item => item.GroupName == SelectedGroupName).All(item => SceneHierarchyService.IsEffectivelyLocked(_sceneObjects, item.Id));
     public SceneTransform? SelectedTransform => HasSelection ? _sceneObjects[_selectedObjectIndex].Transform : null;
     public Guid? SelectedObjectId => HasSelection ? _sceneObjects[_selectedObjectIndex].Id : null;
     public event EventHandler? SceneChanged;
