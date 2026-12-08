@@ -1,4 +1,4 @@
-using Application = Avalonia.Application;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Media;
@@ -21,7 +21,7 @@ public sealed class App : Application
             catch (Exception exception)
             {
                 // Keep the process alive and expose the real startup failure on-device.
-                Android.Util.Log.Error("JUSUStudioStartup", exception.ToString());
+                global::Android.Util.Log.Error("JUSUStudioStartup", exception.ToString());
                 singleView.MainView = new Border
                 {
                     Background = new SolidColorBrush(Color.Parse("#111827")),
