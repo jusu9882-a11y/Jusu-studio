@@ -1514,11 +1514,11 @@ public sealed class GlViewportControl : OpenGlControlBase
         var aspect = (float)(width / height);
         var bestIndex = -1;
         var bestDistance = 34d * 34d;
+        var hiddenIds = SceneHierarchyService.GetEffectivelyHiddenIds(_sceneObjects);
+        var lockedIds = SceneHierarchyService.GetEffectivelyLockedIds(_sceneObjects);
         for (var i = 0; i < _sceneObjects.Count; i++)
         {
-            var hiddenIds = SceneHierarchyService.GetEffectivelyHiddenIds(_sceneObjects);
-        var lockedIds = SceneHierarchyService.GetEffectivelyLockedIds(_sceneObjects);
-        if (hiddenIds.Contains(_sceneObjects[i].Id) || lockedIds.Contains(_sceneObjects[i].Id)) continue;
+            if (hiddenIds.Contains(_sceneObjects[i].Id) || lockedIds.Contains(_sceneObjects[i].Id)) continue;
             var position = SceneHierarchyService.GetWorldPosition(_sceneObjects, _sceneObjects[i].Id) - _camera.Target;
             var cy = MathF.Cos(_camera.Yaw);
             var sy = MathF.Sin(_camera.Yaw);
@@ -1927,7 +1927,7 @@ public sealed class GlViewportControl : OpenGlControlBase
         {
             var item = _sceneObjects[i];
             var matrix = worldMatrices[item.Id];
-            if (item.IsHidden) continue;
+            if (hiddenIds.Contains(item.Id)) continue;
             var selected = _selectedObjectIndices.Contains(i);
             foreach (var vertex in item.Mesh.Vertices)
             {
