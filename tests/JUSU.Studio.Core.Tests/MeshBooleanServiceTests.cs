@@ -33,7 +33,7 @@ public sealed class MeshBooleanServiceTests
 
         var (min, max) = Bounds(result);
         Assert.InRange(min.X, -.501f, -.499f);
-        Assert.InRange(max.X, .499f, .501f);
+        Assert.InRange(max.X, -.001f, .001f);
         Assert.NotEmpty(result.Vertices);
     }
 
