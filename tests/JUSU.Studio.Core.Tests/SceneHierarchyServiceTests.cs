@@ -50,6 +50,25 @@ public sealed class SceneHierarchyServiceTests
     }
 
     [Fact]
+    public void SetWorldTransform_ConvertsWorldPoseToParentRelativePose()
+    {
+        var parent = CreateObject("Parent", new Vector3(10, 0, 0));
+        var child = CreateObject("Child", new Vector3(2, 0, 0));
+        child.ParentId = parent.Id;
+        var desired = new SceneTransform
+        {
+            Position = new Vector3(20, 5, 3),
+            RotationDegrees = new Vector3(10, 20, 30),
+            Scale = new Vector3(1.2f, 1.2f, 1.2f)
+        };
+
+        SceneHierarchyService.SetWorldTransform([parent, child], child.Id, desired);
+
+        AssertMatrixNear(desired.ToMatrix(),
+            SceneHierarchyService.GetWorldMatrix([parent, child], child.Id));
+    }
+
+    [Fact]
     public void SetParent_UnparentingPreservesWorldTransform()
     {
         var parent = CreateObject("Parent", new Vector3(10, 0, 0));
