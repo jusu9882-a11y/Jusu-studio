@@ -126,7 +126,7 @@ public partial class MainWindow : Window
 
         try
         {
-            var measurement = MeasurementService.Measure(objects[selectedIndex]);
+            var measurement = MeasurementService.Measure(objects, objects[selectedIndex].Id);
             if (!Enum.TryParse<MeasurementUnit>(vm.SelectedMeasurementUnit, out var unit))
                 unit = MeasurementUnit.Millimeter;
 
