@@ -14,6 +14,8 @@ public sealed class InfillPatternTests
         var lines = SlicerEngine.Slice([item], new PrintProfile
         {
             InfillDensity = 0.2f,
+            BottomSolidLayers = 0,
+            TopSolidLayers = 0,
             InfillPattern = InfillPattern.Lines
         });
         var grid = SlicerEngine.Slice([item], new PrintProfile
@@ -39,6 +41,8 @@ public sealed class InfillPatternTests
             var result = SlicerEngine.Slice([item], new PrintProfile
             {
                 InfillDensity = 0f,
+                BottomSolidLayers = 0,
+                TopSolidLayers = 0,
                 InfillPattern = pattern
             });
 
