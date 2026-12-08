@@ -67,7 +67,7 @@ JUSU Studio uses the .NET 8 runtime and Avalonia desktop UI. The release workflo
 
 | Runtime | Package |
 |---|---|
-| Windows x64 | ZIP |
+| Windows x64 | Setup.exe installer + portable ZIP |
 | Linux x64 | TAR.GZ |
 | macOS Apple silicon (arm64) | TAR.GZ |
 | macOS Intel (x64) | TAR.GZ |
@@ -76,7 +76,7 @@ Packages include the application, this README, and the changelog. The .NET runti
 
 To create preview packages manually, open the repository's **Actions → Package JUSU Studio** workflow and choose **Run workflow**. To build versioned packages from a tag, push a tag named `vX.Y.Z`. The workflow uploads checksum files alongside each archive as GitHub Actions artifacts; it does not publish a GitHub Release automatically.
 
-After extracting an archive, launch `JUSU.Studio.App.exe` on Windows or the `JUSU.Studio.App` executable on Linux/macOS. On Linux/macOS, the executable may need permission to run (`chmod +x JUSU.Studio.App`). On macOS, Gatekeeper may warn because preview builds are not signed or notarized.
+On Windows, run the downloaded `JUSU-Studio-Setup-...-win-x64.exe` installer and follow the wizard; it creates a Start Menu shortcut, offers an optional desktop shortcut, and registers an uninstaller. You can also use the portable ZIP by extracting it and launching `JUSU.Studio.App.exe`. On Linux/macOS, launch the `JUSU.Studio.App` executable. On Linux/macOS, the executable may need permission to run (`chmod +x JUSU.Studio.App`). On macOS, Gatekeeper may warn because preview builds are not signed or notarized.
 
 ### Platform validation status
 
