@@ -982,7 +982,7 @@ public partial class MainWindow : Window
 
     private static int[] ParseIndices(string? text)
     {
-        var tokens = (text ?? string.Empty).Split([',', ';', ' ', '\\t', '\\r', '\\n'],
+        var tokens = (text ?? string.Empty).Split([',', ';', ' ', '\t', '\r', '\n'],
             StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         if (tokens.Length == 0 || tokens.Any(token => !int.TryParse(token, NumberStyles.Integer,
                 CultureInfo.InvariantCulture, out _)))
