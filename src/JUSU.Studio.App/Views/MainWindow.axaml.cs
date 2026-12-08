@@ -1050,7 +1050,7 @@ public partial class MainWindow : Window
                 await Viewport.SaveProjectAsync(stream);
             }
             if (DataContext is MainWindowViewModel vm)
-                vm.ProjectStatus = file.Path.IsFile
+                vm.ProjectStatus = file.Path.IsFile && File.Exists(file.Path.LocalPath + ".bak")
                     ? $"Saved safely: {file.Name} (previous version backed up)"
                     : $"Saved: {file.Name}";
         }
