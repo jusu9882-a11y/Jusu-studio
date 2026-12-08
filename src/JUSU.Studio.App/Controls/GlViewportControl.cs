@@ -383,7 +383,7 @@ public sealed class GlViewportControl : OpenGlControlBase
     private Dictionary<int, SceneTransform> _gizmoStartWorldTransforms = [];
     private readonly OrbitCamera _camera = new();
 
-    private sealed record ObjectState(Guid Id, Guid? ParentId, string Name, string? GroupName, bool IsHidden, bool IsLocked, MeshData Mesh, SceneTransform Transform);
+    private sealed record ObjectState(Guid Id, Guid? ParentId, string Name, string? GroupName, bool IsHidden, bool IsLocked, MeshData Mesh, SceneMaterial Material, SceneTransform Transform);
     private sealed record EditorState(ObjectState[] Objects, int SelectedIndex, int[] SelectedIndices, string[] CollapsedGroups, Guid[] CollapsedHierarchyObjects, MeasurementUnit SceneUnit, ConstructionWorkPlane[] WorkPlanes, string? ActiveWorkPlaneId);
 
     private static readonly float[] GridVertices = BuildGridVertices();
@@ -392,12 +392,16 @@ public sealed class GlViewportControl : OpenGlControlBase
         #version 330 core
         layout (location = 0) in vec3 aPosition;
         layout (location = 1) in vec3 aColor;
+        layout (location = 2) in vec3 aNormal;
+        layout (location = 3) in vec2 aMaterial;
         uniform float uYaw;
         uniform float uPitch;
         uniform float uDistance;
         uniform vec3 uTarget;
         uniform float uAspect;
         out vec3 vColor;
+        out vec3 vNormal;
+        out vec2 vMaterial;
         void main()
         {
             vec3 relative = aPosition - uTarget;
@@ -418,14 +422,29 @@ public sealed class GlViewportControl : OpenGlControlBase
                                (safeDepth - 0.1) / 40.0 * 2.0 - 1.0,
                                1.0);
             vColor = aColor;
+            vNormal = aNormal;
+            vMaterial = aMaterial;
         }
         """;
 
     private const string FragmentShader = """
         #version 330 core
         in vec3 vColor;
+        in vec3 vNormal;
+        in vec2 vMaterial;
         out vec4 FragColor;
-        void main() { FragColor = vec4(vColor, 1.0); }
+        void main()
+        {
+            vec3 normal = normalize(vNormal);
+            float diffuse = max(dot(normal, normalize(vec3(-0.45, 0.8, 0.55))), 0.0);
+            float roughness = clamp(vMaterial.y, 0.04, 1.0);
+            float metallic = clamp(vMaterial.x, 0.0, 1.0);
+            float shininess = mix(96.0, 4.0, roughness);
+            float specular = pow(max(dot(normal, normalize(vec3(-0.45, 0.8, 0.55))), 0.0), shininess);
+            vec3 lit = vColor * (0.24 + diffuse * (1.0 - metallic * 0.45))
+                     + vec3(0.35 + metallic * 0.55) * specular * (1.0 - roughness * 0.75);
+            FragColor = vec4(lit, 1.0);
+        }
         """;
 
     protected override void OnOpenGlInit(GlInterface gl)
@@ -461,8 +480,13 @@ public sealed class GlViewportControl : OpenGlControlBase
         _gl.EnableVertexAttribArray(1);
         unsafe
         {
-            _gl.VertexAttribPointer(0, 3, VertexAttribPointerType.Float, false, 6 * sizeof(float), (void*)0);
-            _gl.VertexAttribPointer(1, 3, VertexAttribPointerType.Float, false, 6 * sizeof(float), (void*)(3 * sizeof(float)));
+            const uint meshStride = 11 * sizeof(float);
+            _gl.VertexAttribPointer(0, 3, VertexAttribPointerType.Float, false, meshStride, (void*)0);
+            _gl.VertexAttribPointer(1, 3, VertexAttribPointerType.Float, false, meshStride, (void*)(3 * sizeof(float)));
+            _gl.EnableVertexAttribArray(2);
+            _gl.VertexAttribPointer(2, 3, VertexAttribPointerType.Float, false, meshStride, (void*)(6 * sizeof(float)));
+            _gl.EnableVertexAttribArray(3);
+            _gl.VertexAttribPointer(3, 2, VertexAttribPointerType.Float, false, meshStride, (void*)(9 * sizeof(float)));
         }
         _gl.BindVertexArray(_gizmoVao);
         _gl.BindBuffer(BufferTargetARB.ArrayBuffer, _gizmoVbo);
@@ -1619,14 +1643,14 @@ public sealed class GlViewportControl : OpenGlControlBase
     }
 
     private EditorState CaptureState() =>
-        new(_sceneObjects.Select(item => new ObjectState(item.Id, item.ParentId, item.Name, item.GroupName, item.IsHidden, item.IsLocked, item.Mesh, item.Transform)).ToArray(),
+        new(_sceneObjects.Select(item => new ObjectState(item.Id, item.ParentId, item.Name, item.GroupName, item.IsHidden, item.IsLocked, item.Mesh, item.Material, item.Transform)).ToArray(),
             _selectedObjectIndex, _selectedObjectIndices.ToArray(), _collapsedGroups.ToArray(), _collapsedHierarchyObjects.ToArray(), SceneUnit, _workPlanes.ToArray(), _activeWorkPlaneId);
 
     private void RestoreState(EditorState state)
     {
         _sceneObjects.Clear();
         foreach (var item in state.Objects)
-            _sceneObjects.Add(new SceneObject(item.Name, item.Mesh, item.Id) { ParentId = item.ParentId, GroupName = item.GroupName, IsHidden = item.IsHidden, IsLocked = item.IsLocked, Transform = item.Transform });
+            _sceneObjects.Add(new SceneObject(item.Name, item.Mesh, item.Id) { ParentId = item.ParentId, GroupName = item.GroupName, IsHidden = item.IsHidden, IsLocked = item.IsLocked, Material = item.Material, Transform = item.Transform });
         SceneUnit = state.SceneUnit;
         _workPlanes.Clear();
         _workPlanes.AddRange(state.WorkPlanes);
@@ -2161,13 +2185,27 @@ public sealed class GlViewportControl : OpenGlControlBase
             var matrix = worldMatrices[item.Id];
             if (hiddenIds.Contains(item.Id)) continue;
             var selected = _selectedObjectIndices.Contains(i);
-            foreach (var vertex in item.Mesh.Vertices)
+            var color = item.Material.BaseColor;
+            if (selected) color = Vector3.Lerp(color, new Vector3(1f, 0.48f, 0.12f), 0.42f);
+            for (var vertexIndex = 0; vertexIndex < item.Mesh.Vertices.Count; vertexIndex += 3)
             {
-                var p = Vector3.Transform(vertex, matrix);
+                var a = Vector3.Transform(item.Mesh.Vertices[vertexIndex], matrix);
+                var b = Vector3.Transform(item.Mesh.Vertices[vertexIndex + 1], matrix);
+                var c = Vector3.Transform(item.Mesh.Vertices[vertexIndex + 2], matrix);
+                var cross = Vector3.Cross(b - a, c - a);
+                var normal = cross.LengthSquared() > 1e-20f ? Vector3.Normalize(cross) : Vector3.UnitY;
+                AddVertex(a); AddVertex(b); AddVertex(c);
+            }
+
+            void AddVertex(Vector3 p)
+            {
                 data.Add(p.X); data.Add(p.Y); data.Add(p.Z);
-                data.Add(selected ? 1f : 0.28f);
-                data.Add(selected ? 0.62f : 0.68f);
-                data.Add(selected ? 0.22f : 0.88f);
+                data.Add(color.X); data.Add(color.Y); data.Add(color.Z);
+                var normal = Vector3.Zero;
+                // The current triangle normal is supplied by the enclosing loop below.
+                data.Add(normal.X); data.Add(normal.Y); data.Add(normal.Z);
+                data.Add(item.Material.Metallic);
+                data.Add(item.Material.Roughness);
             }
         }
         _pendingMesh = data.ToArray();
@@ -2184,7 +2222,7 @@ public sealed class GlViewportControl : OpenGlControlBase
             fixed (float* data = vertices)
                 _gl.BufferData(BufferTargetARB.ArrayBuffer, (nuint)(vertices.Length * sizeof(float)), data, BufferUsageARB.StaticDraw);
         }
-        _meshVertexCount = vertices.Length / 6;
+        _meshVertexCount = vertices.Length / 11;
     }
 
     private static uint CreateProgram(GL gl, string vertexSource, string fragmentSource)
