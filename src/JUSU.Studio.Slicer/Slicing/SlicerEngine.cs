@@ -96,15 +96,18 @@ public static class SlicerEngine
         var sceneToMillimeters = MeasurementService.Convert(1f, sceneUnit, MeasurementUnit.Millimeter);
         if (objects.Count == 0) throw new InvalidOperationException("Add or import a mesh before slicing.");
 
-        // Hidden scene objects are editor-only and must never be included in a print.
-        var printableObjects = objects.Where(item => !item.IsHidden).ToArray();
+        SceneHierarchyService.Validate(objects);
+        // Hidden state is inherited through the scene tree; hidden parent branches are excluded.
+        var printableObjects = objects
+            .Where(item => !SceneHierarchyService.IsEffectivelyHidden(objects, item.Id)).ToArray();
         if (printableObjects.Length == 0)
             throw new InvalidOperationException("There are no visible objects to slice. Show at least one object first.");
+        var worldMatrices = SceneHierarchyService.GetWorldMatrices(objects);
 
         var triangles = new List<Vector3>();
         foreach (var item in printableObjects)
         {
-            var matrix = item.Transform.ToMatrix();
+            var matrix = worldMatrices[item.Id];
             foreach (var vertex in item.Mesh.Vertices)
             {
                 var transformed = Vector3.Transform(vertex, matrix) * sceneToMillimeters;
