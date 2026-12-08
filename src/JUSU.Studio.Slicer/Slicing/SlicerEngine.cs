@@ -56,7 +56,7 @@ public sealed record PrintProfile
     }
 }
 
-public sealed record SlicePath(IReadOnlyList<Vector2> Points, bool Closed, bool IsInfill);
+public sealed record SlicePath(IReadOnlyList<Vector2> Points, bool Closed, bool IsInfill, bool IsSolidSkin = false);
 public sealed record SliceLayer(int Index, float Height, IReadOnlyList<SlicePath> Paths);
 public sealed record SliceResult(
     IReadOnlyList<SliceLayer> Layers,
@@ -189,7 +189,7 @@ public static class SlicerEngine
                     infill.AddRange(BuildInfill(contours, infillSpacingForPattern, layerAngle + MathF.PI / 2f));
                 foreach (var line in infill)
                 {
-                    paths.Add(new SlicePath(line, false, true));
+                    paths.Add(new SlicePath(line, false, true, isSolidSkinLayer));
                     var length = Vector2.Distance(line[0], line[1]);
                     filamentLength += length * extrusionPerMillimetre;
                     estimatedSeconds += length / profile.PrintSpeed;
