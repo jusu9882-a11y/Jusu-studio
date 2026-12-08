@@ -42,6 +42,7 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         RunBeamAnalysisButton.Click += RunBeamAnalysis_Click;
+        ApplyMaterialButton.Click += ApplyMaterial_Click;
         GridSnapCheckBox.Click += GridSnap_Changed;
         GridSnapIncrementSelector.SelectionChanged += GridSnapIncrement_SelectionChanged;
         Viewport.SceneChanged += (_, _) => RefreshObjectSelector();
@@ -84,6 +85,15 @@ public partial class MainWindow : Window
     {
         if (DataContext is not MainWindowViewModel vm) return;
         vm.SelectedObjectName = Viewport.SelectedObjectName ?? string.Empty;
+        if (Viewport.SelectedObjectIndex >= 0 && Viewport.SelectedObjectIndex < Viewport.SceneObjects.Count)
+        {
+            var material = Viewport.SceneObjects[Viewport.SelectedObjectIndex].Material;
+            vm.MaterialRed = material.BaseColor.X.ToString("0.###", CultureInfo.InvariantCulture);
+            vm.MaterialGreen = material.BaseColor.Y.ToString("0.###", CultureInfo.InvariantCulture);
+            vm.MaterialBlue = material.BaseColor.Z.ToString("0.###", CultureInfo.InvariantCulture);
+            vm.MaterialMetallic = material.Metallic.ToString("0.###", CultureInfo.InvariantCulture);
+            vm.MaterialRoughness = material.Roughness.ToString("0.###", CultureInfo.InvariantCulture);
+        }
         if (!string.IsNullOrWhiteSpace(Viewport.SelectedGroupName))
             vm.GroupName = Viewport.SelectedGroupName;
         if (Viewport.SelectedTransform is not { } transform || Viewport.SelectedObjectId is not { } selectedId) return;
@@ -1050,6 +1060,22 @@ public partial class MainWindow : Window
 
     private void BooleanIntersect_Click(object? sender, RoutedEventArgs e) =>
         RunCadEdit(() => Viewport.ApplyBooleanToSelection("Intersect"));
+
+    private void ApplyMaterial_Click(object? sender, RoutedEventArgs e)
+    {
+        RunCadEdit(() =>
+        {
+            if (DataContext is not MainWindowViewModel vm)
+                throw new InvalidOperationException("Material inspector is unavailable.");
+            var color = new System.Numerics.Vector3(
+                ParseFiniteFloat(vm.MaterialRed, "Material red"),
+                ParseFiniteFloat(vm.MaterialGreen, "Material green"),
+                ParseFiniteFloat(vm.MaterialBlue, "Material blue"));
+            return Viewport.SetSelectedMaterial(color,
+                ParseFiniteFloat(vm.MaterialMetallic, "Material metallic"),
+                ParseFiniteFloat(vm.MaterialRoughness, "Material roughness"));
+        });
+    }
 
     private void SmoothMesh_Click(object? sender, RoutedEventArgs e)
     {
