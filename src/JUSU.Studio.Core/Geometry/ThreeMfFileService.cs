@@ -170,9 +170,10 @@ public static class ThreeMfFileService
     private static async Task WriteXmlAsync(ZipArchiveEntry entry, XDocument document, CancellationToken token)
     {
         await using var stream = entry.Open();
-        var settings = new XmlWriterSettings { Async = true, Encoding = new UTF8Encoding(false), Indent = true, CloseOutput = false };
+        var settings = new XmlWriterSettings { Encoding = new UTF8Encoding(false), Indent = true, CloseOutput = false };
         using var writer = XmlWriter.Create(stream, settings);
-        await document.SaveAsync(writer, SaveOptions.None, token);
+        cancellationToken.ThrowIfCancellationRequested();
+        document.Save(writer, SaveOptions.None);
         await writer.FlushAsync();
     }
 
