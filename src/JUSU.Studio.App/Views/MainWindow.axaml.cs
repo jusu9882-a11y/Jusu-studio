@@ -622,6 +622,8 @@ public partial class MainWindow : Window
         }
         try
         {
+            if (vm.SelectedTransformSpace == "Local")
+                position = CoordinateSystemService.LocalDirectionToWorld(position, Viewport.SelectedTransform!);
             var applied = Viewport.ApplySelectedGroupTransform(new SceneTransform
             {
                 Position = position,
