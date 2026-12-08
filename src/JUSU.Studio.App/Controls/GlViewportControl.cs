@@ -1471,6 +1471,20 @@ public sealed class GlViewportControl : OpenGlControlBase
         return $"Beveled selected edge(s) on {_sceneObjects[index].Name}. Undo is available.";
     }
 
+    public string SmoothSelectedMesh(int iterations, float strength, bool preserveBoundary = true)
+    {
+        if (!HasSelection || _selectedObjectIndices.Count != 1) return "Select exactly one mesh object.";
+        var index = _selectedObjectIndex;
+        if (SceneHierarchyService.IsEffectivelyLocked(_sceneObjects, _sceneObjects[index].Id))
+            return "Mesh smoothing blocked: unlock the selected object and its parents first.";
+        var edited = MeshSmoothingService.Smooth(_sceneObjects[index].Mesh, iterations, strength, preserveBoundary);
+        SaveUndoState();
+        _sceneObjects[index].Mesh = edited;
+        RebuildSceneMesh();
+        SceneChanged?.Invoke(this, EventArgs.Empty);
+        return $"Smoothed {_sceneObjects[index].Name} ({iterations} iteration(s), strength {strength:0.##}). Undo is available.";
+    }
+
     public string MoveSelectedVertices(IEnumerable<int> vertexIndices, Vector3 offset)
     {
         if (!HasSelection || _selectedObjectIndices.Count != 1) return "Select exactly one mesh object.";
