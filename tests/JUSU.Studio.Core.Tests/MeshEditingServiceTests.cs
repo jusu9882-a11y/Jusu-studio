@@ -32,6 +32,26 @@ public sealed class MeshEditingServiceTests
     }
 
     [Fact]
+    public void BevelEdges_TrimsBothAdjacentFacesAndBuildsChamferStrip()
+    {
+        var cube = PrimitiveFactory.CreateCube();
+
+        var result = MeshBevelService.BevelEdges(cube, [0], 0.1f);
+
+        Assert.True(result.Vertices.Count > cube.Vertices.Count);
+        Assert.Equal(0, MeshQualityAnalyzer.Analyze(result).DegenerateTriangleCount);
+    }
+
+    [Fact]
+    public void BevelEdges_RejectsBoundaryEdgesAndInvalidWidth()
+    {
+        var plane = PrimitiveFactory.CreatePlane();
+
+        Assert.Throws<InvalidOperationException>(() => MeshBevelService.BevelEdges(plane, [0], 0.1f));
+        Assert.Throws<ArgumentOutOfRangeException>(() => MeshBevelService.BevelEdges(PrimitiveFactory.CreateCube(), [0], 0f));
+    }
+
+    [Fact]
     public void EditingRejectsInvalidFaceSelectionAndDistance()
     {
         var cube = PrimitiveFactory.CreateCube();
