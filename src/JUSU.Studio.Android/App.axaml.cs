@@ -1,4 +1,4 @@
-using Avalonia;
+using Application = Avalonia.Application;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
 
