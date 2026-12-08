@@ -60,6 +60,33 @@ dotnet restore JUSU.Studio.sln
 dotnet build JUSU.Studio.sln --configuration Release
 ```
 
+
+## Release packaging
+
+JUSU Studio uses the .NET 8 runtime and Avalonia desktop UI. The release workflow validates the Release build and automated tests, then creates self-contained preview packages for:
+
+| Runtime | Package |
+|---|---|
+| Windows x64 | ZIP |
+| Linux x64 | TAR.GZ |
+| macOS Apple silicon (arm64) | TAR.GZ |
+| macOS Intel (x64) | TAR.GZ |
+
+Packages include the application, this README, and the changelog. The .NET runtime is bundled, so a separate .NET installation is not required to launch a package. Graphics drivers and platform-native dependencies are still required.
+
+To create preview packages manually, open the repository's **Actions → Package JUSU Studio** workflow and choose **Run workflow**. To build versioned packages from a tag, push a tag named `vX.Y.Z`. The workflow uploads checksum files alongside each archive as GitHub Actions artifacts; it does not publish a GitHub Release automatically.
+
+After extracting an archive, launch `JUSU.Studio.App.exe` on Windows or the `JUSU.Studio.App` executable on Linux/macOS. On Linux/macOS, the executable may need permission to run (`chmod +x JUSU.Studio.App`). On macOS, Gatekeeper may warn because preview builds are not signed or notarized.
+
+### Platform validation status
+
+These are configured package targets, not a claim that each operating system has been physically tested. Windows, Linux and both macOS architectures must be smoke-tested on real hardware before a stable release. Printer transport has not been validated against a physical printer.
+
+### Versioning
+
+The project currently identifies itself as `0.1.0-preview.1`. Release tags provide the package version for tagged builds. The preview is not a stable or certified engineering release.
+
+
 ## Design principles
 
 - No coding or 3D engineering knowledge required from end users.
