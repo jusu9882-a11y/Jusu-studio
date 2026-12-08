@@ -719,7 +719,14 @@ public sealed class GlViewportControl : OpenGlControlBase
     private Vector3 GizmoAxisVector(int axis)
     {
         var basis = AxisVector(axis);
-        if (_transformSpace == TransformSpace.World || !HasSelection) return basis;
+        if (_transformSpace == TransformSpace.World) return basis;
+        if (_transformSpace == TransformSpace.WorkPlane)
+        {
+            if (ActiveWorkPlane is not { } workPlane) return basis;
+            var frame = CoordinateFrameService.FromWorkPlane(workPlane);
+            return axis switch { 0 => frame.XAxis, 1 => frame.YAxis, _ => frame.ZAxis };
+        }
+        if (!HasSelection) return basis;
         return CoordinateSystemService.LocalDirectionToWorld(basis, _sceneObjects[_selectedObjectIndex].Transform);
     }
 
