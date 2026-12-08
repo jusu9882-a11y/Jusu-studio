@@ -10,6 +10,7 @@
     <SupportedOSPlatformVersion>23.0</SupportedOSPlatformVersion>
     <AndroidTargetSdkVersion>34</AndroidTargetSdkVersion>
     <AndroidPackageFormat>apk</AndroidPackageFormat>
+    <AndroidManifest>Platforms/Android/AndroidManifest.xml</AndroidManifest>
     <AvaloniaUseCompiledBindingsByDefault>false</AvaloniaUseCompiledBindingsByDefault>
   </PropertyGroup>
   <ItemGroup>
