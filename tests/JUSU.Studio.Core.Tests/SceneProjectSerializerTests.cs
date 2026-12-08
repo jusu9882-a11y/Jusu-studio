@@ -120,6 +120,39 @@ public sealed class SceneProjectSerializerTests
     }
 
     [Fact]
+    public async Task LoadProjectAsync_VersionFourRemainsCompatibleWithoutHierarchyIds()
+    {
+        const string json = """
+        {
+          "FormatVersion": 4,
+          "SceneUnit": 0,
+          "WorkPlanes": [],
+          "ActiveWorkPlaneId": null,
+          "Objects": [
+            {
+              "Name": "Legacy",
+              "MeshName": "Triangle",
+              "GroupName": null,
+              "IsHidden": false,
+              "IsLocked": false,
+              "Vertices": [0,0,0, 1,0,0, 0,1,0],
+              "Position": [0,0,0],
+              "RotationDegrees": [0,0,0],
+              "Scale": [1,1,1]
+            }
+          ]
+        }
+        """;
+        await using var stream = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(json));
+
+        var project = await SceneProjectSerializer.LoadProjectAsync(stream);
+
+        var item = Assert.Single(project.Objects);
+        Assert.NotEqual(Guid.Empty, item.Id);
+        Assert.Null(item.ParentId);
+    }
+
+    [Fact]
     public async Task SaveAndLoadProjectAsync_PreservesObjectIdsAndParentLinks()
     {
         var parent = CreateObject();
