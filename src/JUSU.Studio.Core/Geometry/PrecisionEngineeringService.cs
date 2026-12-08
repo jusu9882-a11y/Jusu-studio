@@ -22,9 +22,9 @@ public static class PrecisionEngineeringService
             throw new InvalidOperationException("Cannot set three-dimensional dimensions on a mesh with a zero-sized axis.");
 
         var scale = new Vector3(
-            sceneObject.Transform.Scale.X * dimensions.X / current.X,
-            sceneObject.Transform.Scale.Y * dimensions.Y / current.Y,
-            sceneObject.Transform.Scale.Z * dimensions.Z / current.Z);
+            dimensions.X / current.X,
+            dimensions.Y / current.Y,
+            dimensions.Z / current.Z);
         if (!IsFinite(scale) || scale.X <= 0f || scale.Y <= 0f || scale.Z <= 0f)
             throw new InvalidOperationException("Requested dimensions produce an unsupported scale.");
         return sceneObject.Transform with { Scale = scale };
