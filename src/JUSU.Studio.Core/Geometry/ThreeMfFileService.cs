@@ -152,15 +152,15 @@ public static class ThreeMfFileService
                 new XElement(ns + "metadata", new XAttribute("name", "Application"), "JUSU Studio"),
                 resources, build));
         using var archive = new ZipArchive(destination, ZipArchiveMode.Create, leaveOpen: true);
+        XNamespace contentTypesNs = "http://schemas.openxmlformats.org/package/2006/content-types";
         var types = archive.CreateEntry("[Content_Types].xml", CompressionLevel.Optimal);
-        await WriteXmlAsync(types, new XDocument(new XElement("Types",
-            new XAttribute("xmlns", "http://schemas.openxmlformats.org/package/2006/content-types"),
-            new XElement("Default", new XAttribute("Extension", "rels"), new XAttribute("ContentType", "application/vnd.openxmlformats-package.relationships+xml")),
-            new XElement("Default", new XAttribute("Extension", "model"), new XAttribute("ContentType", "application/vnd.ms-package.3dmanufacturing-3dmodel+xml")))), cancellationToken);
+        await WriteXmlAsync(types, new XDocument(new XElement(contentTypesNs + "Types",
+            new XElement(contentTypesNs + "Default", new XAttribute("Extension", "rels"), new XAttribute("ContentType", "application/vnd.openxmlformats-package.relationships+xml")),
+            new XElement(contentTypesNs + "Default", new XAttribute("Extension", "model"), new XAttribute("ContentType", "application/vnd.ms-package.3dmanufacturing-3dmodel+xml")))), cancellationToken);
+        XNamespace relationshipsNs = "http://schemas.openxmlformats.org/package/2006/relationships";
         var rels = archive.CreateEntry("_rels/.rels", CompressionLevel.Optimal);
-        await WriteXmlAsync(rels, new XDocument(new XElement("Relationships",
-            new XAttribute("xmlns", "http://schemas.openxmlformats.org/package/2006/relationships"),
-            new XElement("Relationship", new XAttribute("Target", "/3D/3dmodel.model"),
+        await WriteXmlAsync(rels, new XDocument(new XElement(relationshipsNs + "Relationships",
+            new XElement(relationshipsNs + "Relationship", new XAttribute("Target", "/3D/3dmodel.model"),
                 new XAttribute("Id", "rel0"), new XAttribute("Type", "http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel")))), cancellationToken);
         var modelEntry = archive.CreateEntry("3D/3dmodel.model", CompressionLevel.Optimal);
         await WriteXmlAsync(modelEntry, model, cancellationToken);
