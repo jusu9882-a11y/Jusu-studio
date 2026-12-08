@@ -263,6 +263,11 @@
                   <TextBlock Text="{Binding MeasurementCenter}" Foreground="#D5DBE7" />
                   <TextBlock Text="Bounding-box diagonal" Foreground="#929DB2" FontSize="10" />
                   <TextBlock Text="{Binding MeasurementDiagonal}" Foreground="#D5DBE7" />
+                  <TextBlock Text="Triangle surface area" Foreground="#929DB2" FontSize="10" />
+                  <TextBlock Text="{Binding MeasurementSurfaceArea}" Foreground="#D5DBE7" FontWeight="SemiBold" />
+                  <TextBlock Text="Enclosed volume" Foreground="#929DB2" FontSize="10" />
+                  <TextBlock Text="{Binding MeasurementEnclosedVolume}" Foreground="#D5DBE7" TextWrapping="Wrap" />
+                  <TextBlock Text="{Binding MeasurementSolidStatus}" Foreground="#7E899D" FontSize="10" TextWrapping="Wrap" />
                   <Separator Margin="0,6" />
                   <TextBlock Text="TWO-POINT DISTANCE" Foreground="#AAB3C5" FontSize="11" FontWeight="Bold" />
                   <Button x:Name="MeasureTwoPointsButton" Content="Measure Two Points" Click="MeasureTwoPoints_Click" />
