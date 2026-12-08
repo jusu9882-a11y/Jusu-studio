@@ -1,0 +1,97 @@
+name: Package JUSU Studio
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Release validation
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up .NET 8
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - name: Restore
+        run: dotnet restore JUSU.Studio.sln
+      - name: Build Release
+        run: dotnet build JUSU.Studio.sln --configuration Release --no-restore
+      - name: Run tests
+        run: dotnet test JUSU.Studio.sln --configuration Release --no-build --no-restore
+
+  package:
+    name: Package ${{ matrix.rid }}
+    needs: test
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            rid: win-x64
+            archive: zip
+          - os: ubuntu-latest
+            rid: linux-x64
+            archive: tar.gz
+          - os: macos-latest
+            rid: osx-arm64
+            archive: tar.gz
+          - os: macos-15-intel
+            rid: osx-x64
+            archive: tar.gz
+    runs-on: ${{ matrix.os }}
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up .NET 8
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - name: Select package version
+        id: version
+        shell: bash
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            version="${GITHUB_REF_NAME#v}"
+          else
+            version="0.1.0-preview.${GITHUB_RUN_NUMBER}"
+          fi
+          echo "value=$version" >> "$GITHUB_OUTPUT"
+      - name: Publish self-contained application
+        run: dotnet publish src/JUSU.Studio.App/JUSU.Studio.App.csproj --configuration Release --runtime ${{ matrix.rid }} --self-contained true -p:Version=${{ steps.version.outputs.value }} --output publish
+      - name: Add release documentation
+        shell: bash
+        run: |
+          cp README.md publish/
+          cp CHANGELOG.md publish/
+      - name: Create Windows archive
+        if: matrix.archive == 'zip'
+        shell: pwsh
+        run: Compress-Archive -Path publish/* -DestinationPath "JUSU-Studio-${{ steps.version.outputs.value }}-${{ matrix.rid }}.zip"
+      - name: Create Unix archive
+        if: matrix.archive == 'tar.gz'
+        shell: bash
+        run: tar -czf "JUSU-Studio-${{ steps.version.outputs.value }}-${{ matrix.rid }}.tar.gz" -C publish .
+      - name: Generate archive checksum
+        shell: bash
+        run: |
+          if [[ "${{ matrix.archive }}" == "zip" ]]; then
+            sha256sum "JUSU-Studio-${{ steps.version.outputs.value }}-${{ matrix.rid }}.zip" > "JUSU-Studio-${{ steps.version.outputs.value }}-${{ matrix.rid }}.zip.sha256"
+          else
+            sha256sum "JUSU-Studio-${{ steps.version.outputs.value }}-${{ matrix.rid }}.tar.gz" > "JUSU-Studio-${{ steps.version.outputs.value }}-${{ matrix.rid }}.tar.gz.sha256"
+          fi
+      - name: Upload package artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: JUSU-Studio-${{ steps.version.outputs.value }}-${{ matrix.rid }}
+          path: |
+            JUSU-Studio-${{ steps.version.outputs.value }}-${{ matrix.rid }}.*
+          if-no-files-found: error
+          retention-days: 30
