@@ -1422,6 +1422,50 @@ public sealed class GlViewportControl : OpenGlControlBase
         return $"Beveled selected edge(s) on {_sceneObjects[index].Name}. Undo is available.";
     }
 
+    public string ApplyBooleanToSelection(string operation)
+    {
+        if (operation is not ("Union" or "Subtract" or "Intersect"))
+            throw new ArgumentOutOfRangeException(nameof(operation));
+        var indices = _selectedObjectIndices.OrderBy(index => index).ToArray();
+        if (indices.Length != 2 || indices.Any(index => index < 0 || index >= _sceneObjects.Count))
+            return "Select exactly two mesh objects for a Boolean operation.";
+
+        var left = _sceneObjects[indices[0]];
+        var right = _sceneObjects[indices[1]];
+        if (SceneHierarchyService.IsEffectivelyLocked(_sceneObjects, left.Id) ||
+            SceneHierarchyService.IsEffectivelyLocked(_sceneObjects, right.Id))
+            return "Boolean operation blocked: unlock both objects and their parents first.";
+        if (left.IsHidden || right.IsHidden)
+            return "Show both objects before applying a Boolean operation.";
+        if (_sceneObjects.Any(item => item.ParentId == left.Id || item.ParentId == right.Id))
+            return "Boolean operations currently require objects without child objects.";
+
+        var leftWorld = SceneHierarchyService.GetWorldMatrix(_sceneObjects, left.Id);
+        var rightWorld = SceneHierarchyService.GetWorldMatrix(_sceneObjects, right.Id);
+        var leftMesh = new MeshData(left.Mesh.Name, left.Mesh.Vertices.Select(vertex => Vector3.Transform(vertex, leftWorld)));
+        var rightMesh = new MeshData(right.Mesh.Name, right.Mesh.Vertices.Select(vertex => Vector3.Transform(vertex, rightWorld)));
+        var result = operation switch
+        {
+            "Union" => MeshBooleanService.Union(leftMesh, rightMesh),
+            "Subtract" => MeshBooleanService.Subtract(leftMesh, rightMesh),
+            _ => MeshBooleanService.Intersect(leftMesh, rightMesh)
+        };
+
+        SaveUndoState();
+        left.Name = $"{left.Name} {operation}";
+        left.Mesh = result;
+        left.ParentId = null;
+        left.GroupName = null;
+        left.Transform = new SceneTransform();
+        _sceneObjects.RemoveAt(indices[1]);
+        _selectedObjectIndex = indices[0];
+        _selectedObjectIndices.Clear();
+        _selectedObjectIndices.Add(indices[0]);
+        RebuildSceneMesh();
+        SceneChanged?.Invoke(this, EventArgs.Empty);
+        return $"{operation} completed on the two selected objects. Undo is available.";
+    }
+
     public string RepairSelectedMeshes()
     {
         if (!HasSelection) return "Select one or more objects to repair.";
