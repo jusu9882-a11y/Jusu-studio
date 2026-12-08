@@ -79,7 +79,8 @@ public sealed class SceneHierarchyServiceTests
     [Fact]
     public void Validate_RejectsMissingParent()
     {
-        var child = CreateObject("Child", Vector3.Zero) { ParentId = Guid.NewGuid() };
+        var child = CreateObject("Child", Vector3.Zero);
+        child.ParentId = Guid.NewGuid();
         Assert.Throws<ArgumentException>(() => SceneHierarchyService.Validate([child]));
     }
 
@@ -97,8 +98,10 @@ public sealed class SceneHierarchyServiceTests
     public void DescendantIds_ReturnsEveryNestedChild()
     {
         var root = CreateObject("Root", Vector3.Zero);
-        var child = CreateObject("Child", Vector3.One) { ParentId = root.Id };
-        var grandchild = CreateObject("Grandchild", Vector3.One) { ParentId = child.Id };
+        var child = CreateObject("Child", Vector3.One);
+        child.ParentId = root.Id;
+        var grandchild = CreateObject("Grandchild", Vector3.One);
+        grandchild.ParentId = child.Id;
 
         var descendants = SceneHierarchyService.GetDescendantIds([root, child, grandchild], root.Id);
 
@@ -108,8 +111,11 @@ public sealed class SceneHierarchyServiceTests
     [Fact]
     public void HiddenAndLockedState_IsInheritedFromAncestors()
     {
-        var root = CreateObject("Root", Vector3.Zero) { IsHidden = true, IsLocked = true };
-        var child = CreateObject("Child", Vector3.One) { ParentId = root.Id };
+        var root = CreateObject("Root", Vector3.Zero);
+        root.IsHidden = true;
+        root.IsLocked = true;
+        var child = CreateObject("Child", Vector3.One);
+        child.ParentId = root.Id;
 
         Assert.True(SceneHierarchyService.IsEffectivelyHidden([root, child], child.Id));
         Assert.True(SceneHierarchyService.IsEffectivelyLocked([root, child], child.Id));
