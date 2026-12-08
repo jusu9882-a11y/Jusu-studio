@@ -190,14 +190,14 @@ public sealed class GlViewportControl : OpenGlControlBase
 
     public bool SetSelectedParent(Guid? parentId)
     {
-        if (!HasSelection || _selectedObjectIndices.Count != 1 || _sceneObjects[_selectedObjectIndex].IsLocked)
+        if (!HasSelection || _selectedObjectIndices.Count != 1 || SceneHierarchyService.IsEffectivelyLocked(_sceneObjects, _sceneObjects[_selectedObjectIndex].Id))
             return false;
         var child = _sceneObjects[_selectedObjectIndex];
         if (child.ParentId == parentId) return true;
         if (parentId is { } targetId)
         {
             var parent = _sceneObjects.FirstOrDefault(item => item.Id == targetId);
-            if (parent is null || parent.IsHidden && child.IsHidden) return false;
+            if (parent is null) return false;
             if (parent.IsLocked) return false;
         }
         var preview = _sceneObjects.Select(item => new SceneObject(item.Name, item.Mesh, item.Id)
@@ -1074,7 +1074,7 @@ public sealed class GlViewportControl : OpenGlControlBase
     public void SetSelectedTransform(SceneTransform transform)
     {
         ArgumentNullException.ThrowIfNull(transform);
-        if (!HasSelection || _sceneObjects[_selectedObjectIndex].IsLocked) return;
+        if (!HasSelection || SceneHierarchyService.IsEffectivelyLocked(_sceneObjects, _sceneObjects[_selectedObjectIndex].Id)) return;
         if (!IsFinite(transform.Position) || !IsFinite(transform.RotationDegrees) || !IsFinite(transform.Scale) ||
             transform.Scale.X <= 0 || transform.Scale.Y <= 0 || transform.Scale.Z <= 0 ||
             transform.Scale.X > 20 || transform.Scale.Y > 20 || transform.Scale.Z > 20)
@@ -1190,7 +1190,8 @@ public sealed class GlViewportControl : OpenGlControlBase
             targetIds.UnionWith(SceneHierarchyService.GetDescendantIds(_sceneObjects, targetId));
         var deleteIndices = _sceneObjects.Select((item, index) => (item, index))
             .Where(pair => targetIds.Contains(pair.item.Id)).Select(pair => pair.index).ToArray();
-        if (deleteIndices.Any(index => SceneHierarchyService.IsEffectivelyLocked(_sceneObjects, _sceneObjects[index].Id)))
+        var lockedIds = SceneHierarchyService.GetEffectivelyLockedIds(_sceneObjects);
+        if (deleteIndices.Any(index => lockedIds.Contains(_sceneObjects[index].Id)))
             return "Deletion blocked: unlock every selected object and its parent hierarchy first.";
 
         SaveUndoState();
@@ -1209,7 +1210,8 @@ public sealed class GlViewportControl : OpenGlControlBase
 
         var targets = GetGizmoTargetIndices();
         if (targets.Length == 0) return "There are no valid objects selected.";
-        if (targets.Any(index => SceneHierarchyService.IsEffectivelyLocked(_sceneObjects, _sceneObjects[index].Id)))
+        var lockedIds = SceneHierarchyService.GetEffectivelyLockedIds(_sceneObjects);
+        if (targets.Any(index => lockedIds.Contains(_sceneObjects[index].Id)))
             return "Duplication blocked: unlock every selected object and its parent hierarchy first.";
         if (_sceneObjects.Count + targets.Length > 1000)
             return "Duplication blocked: a scene can contain at most 1,000 objects.";
@@ -1453,12 +1455,13 @@ public sealed class GlViewportControl : OpenGlControlBase
         var rayOrigin = _camera.Target + InverseCameraRotation(new Vector3(0f, 0f, -_camera.Distance));
 
         var worldMatrices = SceneHierarchyService.GetWorldMatrices(_sceneObjects);
+        var hiddenIds = SceneHierarchyService.GetEffectivelyHiddenIds(_sceneObjects);
         var nearestDistance = float.PositiveInfinity;
         var found = false;
 
         foreach (var item in _sceneObjects)
         {
-            if (SceneHierarchyService.IsEffectivelyHidden(_sceneObjects, item.Id)) continue;
+            if (hiddenIds.Contains(item.Id)) continue;
 
             var matrix = worldMatrices[item.Id];
             var vertices = item.Mesh.Vertices;
@@ -1513,7 +1516,9 @@ public sealed class GlViewportControl : OpenGlControlBase
         var bestDistance = 34d * 34d;
         for (var i = 0; i < _sceneObjects.Count; i++)
         {
-            if (SceneHierarchyService.IsEffectivelyHidden(_sceneObjects, _sceneObjects[i].Id) || SceneHierarchyService.IsEffectivelyLocked(_sceneObjects, _sceneObjects[i].Id)) continue;
+            var hiddenIds = SceneHierarchyService.GetEffectivelyHiddenIds(_sceneObjects);
+        var lockedIds = SceneHierarchyService.GetEffectivelyLockedIds(_sceneObjects);
+        if (hiddenIds.Contains(_sceneObjects[i].Id) || lockedIds.Contains(_sceneObjects[i].Id)) continue;
             var position = SceneHierarchyService.GetWorldPosition(_sceneObjects, _sceneObjects[i].Id) - _camera.Target;
             var cy = MathF.Cos(_camera.Yaw);
             var sy = MathF.Sin(_camera.Yaw);
@@ -1684,7 +1689,8 @@ public sealed class GlViewportControl : OpenGlControlBase
     {
         if (!HasSelection) return -1;
         var targets = GetGizmoTargetIndices();
-        if (targets.Length == 0 || targets.Any(index => SceneHierarchyService.IsEffectivelyLocked(_sceneObjects, _sceneObjects[index].Id))) return -1;
+        var lockedIds = SceneHierarchyService.GetEffectivelyLockedIds(_sceneObjects);
+        if (targets.Length == 0 || targets.Any(index => lockedIds.Contains(_sceneObjects[index].Id))) return -1;
         var selectedTransform = SceneHierarchyService.GetWorldTransform(_sceneObjects, _sceneObjects[_selectedObjectIndex].Id);
         var origin = selectedTransform.Position;
         var projectedOrigin = ProjectToScreen(origin);
@@ -1915,6 +1921,7 @@ public sealed class GlViewportControl : OpenGlControlBase
         _collapsedGroups.IntersectWith(activeGroups);
 
         var worldMatrices = SceneHierarchyService.GetWorldMatrices(_sceneObjects);
+        var hiddenIds = SceneHierarchyService.GetEffectivelyHiddenIds(_sceneObjects);
         var data = new List<float>();
         for (var i = 0; i < _sceneObjects.Count; i++)
         {
