@@ -1001,40 +1001,43 @@ public sealed class GlViewportControl : OpenGlControlBase
         ArgumentNullException.ThrowIfNull(desired);
         var groupName = SelectedGroupName;
         if (string.IsNullOrWhiteSpace(groupName)) return false;
-        var members = _sceneObjects.Where(item => string.Equals(item.GroupName, groupName, StringComparison.Ordinal)).ToArray();
-        if (members.Length == 0 || members.Any(item => SceneHierarchyService.IsEffectivelyLocked(_sceneObjects, item.Id))) return false;
-        var anchor = _sceneObjects[_selectedObjectIndex];
-        var current = anchor.Transform;
+        var memberIndices = _sceneObjects.Select((item, index) => (item, index))
+            .Where(pair => string.Equals(pair.item.GroupName, groupName, StringComparison.Ordinal))
+            .Select(pair => pair.index).ToArray();
+        var lockedIds = SceneHierarchyService.GetEffectivelyLockedIds(_sceneObjects);
+        if (memberIndices.Length == 0 || memberIndices.Any(index => lockedIds.Contains(_sceneObjects[index].Id))) return false;
+        var targets = FilterTopLevelTransformTargets(memberIndices);
+        var anchor = SceneHierarchyService.GetWorldTransform(_sceneObjects, _sceneObjects[_selectedObjectIndex].Id);
         if (!IsFinite(desired.Position) || !IsFinite(desired.RotationDegrees) || !IsFinite(desired.Scale) ||
             desired.Scale.X <= 0 || desired.Scale.Y <= 0 || desired.Scale.Z <= 0 ||
             desired.Scale.X > 20 || desired.Scale.Y > 20 || desired.Scale.Z > 20)
             throw new ArgumentOutOfRangeException(nameof(desired), "Transform values must be finite and scale must be greater than 0 and no more than 20.");
 
-        var ratio = new Vector3(desired.Scale.X / current.Scale.X, desired.Scale.Y / current.Scale.Y, desired.Scale.Z / current.Scale.Z);
-        if (members.Any(item =>
+        var ratio = desired.Scale / anchor.Scale;
+        var starts = targets.ToDictionary(index => index,
+            index => SceneHierarchyService.GetWorldTransform(_sceneObjects, _sceneObjects[index].Id));
+        if (starts.Values.Any(item =>
         {
-            var next = item.Transform.Scale * ratio;
+            var next = item.Scale * ratio;
             return next.X < 0.05f || next.Y < 0.05f || next.Z < 0.05f ||
                    next.X > 20f || next.Y > 20f || next.Z > 20f;
         }))
             throw new ArgumentOutOfRangeException(nameof(desired), "The group scale would move one or more objects outside the supported 0.05–20 range.");
-        var radians = (desired.RotationDegrees - current.RotationDegrees) * (MathF.PI / 180f);
+
+        var radians = (desired.RotationDegrees - anchor.RotationDegrees) * (MathF.PI / 180f);
         var deltaRotation = Quaternion.CreateFromYawPitchRoll(radians.Y, radians.X, radians.Z);
         SaveUndoState();
-        foreach (var item in members)
+        foreach (var (index, item) in starts)
         {
-            var relative = item.Transform.Position - current.Position;
-            var nextPosition = desired.Position + Vector3.Transform(relative * ratio, deltaRotation);
-            var nextScale = item.Transform.Scale * ratio;
-            var nextRotation = item == anchor
-                ? desired.RotationDegrees
-                : item.Transform.RotationDegrees + (desired.RotationDegrees - current.RotationDegrees);
-            item.Transform = new SceneTransform
+            var relative = item.Position - anchor.Position;
+            var nextWorld = new SceneTransform
             {
-                Position = nextPosition,
-                RotationDegrees = nextRotation,
-                Scale = nextScale
+                Position = desired.Position + Vector3.Transform(relative * ratio, deltaRotation),
+                RotationDegrees = item.RotationDegrees + (desired.RotationDegrees - anchor.RotationDegrees),
+                Scale = item.Scale * ratio
             };
+            if (index == _selectedObjectIndex) nextWorld = desired;
+            SceneHierarchyService.SetWorldTransform(_sceneObjects, _sceneObjects[index].Id, nextWorld);
         }
         RebuildSceneMesh();
         return true;
