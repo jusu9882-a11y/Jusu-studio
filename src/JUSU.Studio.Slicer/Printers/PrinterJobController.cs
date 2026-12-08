@@ -28,8 +28,8 @@ public sealed class PrinterJobController
         _transport = transport ?? throw new ArgumentNullException(nameof(transport));
 
     public PrinterConnectionState State => _state;
-    public event EventHandler<PrinterConnectionState>? StateChanged;
-    public event EventHandler<PrinterJobProgress>? ProgressChanged;
+    public event Action<PrinterConnectionState>? StateChanged;
+    public event Action<PrinterJobProgress>? ProgressChanged;
 
     public async Task ConnectAsync(CancellationToken cancellationToken = default)
     {
@@ -91,7 +91,7 @@ public sealed class PrinterJobController
                     sent++;
                     var update = new PrinterJobProgress(sent, commands.Count, (double)sent / commands.Count);
                     progress?.Report(update);
-                    ProgressChanged?.Invoke(this, update);
+                    ProgressChanged?.Invoke(update);
                 }
                 SetState(PrinterConnectionState.Connected);
             }
@@ -168,6 +168,6 @@ public sealed class PrinterJobController
     {
         if (_state == state) return;
         _state = state;
-        StateChanged?.Invoke(this, state);
+        StateChanged?.Invoke(state);
     }
 }
