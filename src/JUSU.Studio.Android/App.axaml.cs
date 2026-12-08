@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Media;
 using Avalonia.Markup.Xaml;
+using Application = Avalonia.Application;
 
 namespace JUSU.Studio.Android;
 
