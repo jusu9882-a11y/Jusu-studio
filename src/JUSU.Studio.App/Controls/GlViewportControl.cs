@@ -1617,12 +1617,28 @@ public sealed class GlViewportControl : OpenGlControlBase
         return targets.OrderBy(index => index).ToArray();
     }
 
+    private int[] GetTopLevelTransformTargets()
+    {
+        var targets = GetGizmoTargetIndices();
+        var targetIds = targets.Select(index => _sceneObjects[index].Id).ToHashSet();
+        return targets.Where(index =>
+        {
+            var parentId = _sceneObjects[index].ParentId;
+            while (parentId is { } currentId)
+            {
+                if (targetIds.Contains(currentId)) return false;
+                parentId = _sceneObjects.First(item => item.Id == currentId).ParentId;
+            }
+            return true;
+        }).ToArray();
+    }
+
     private void CaptureGizmoStartTransforms(SceneTransform selectedTransform, Vector3 origin)
     {
         SaveUndoState();
         _gizmoStartTransform = selectedTransform;
         _gizmoStartPosition = origin;
-        var targets = GetGizmoTargetIndices();
+        var targets = GetTopLevelTransformTargets();
         _gizmoStartTransforms = targets.ToDictionary(index => index, index => _sceneObjects[index].Transform);
         _gizmoStartWorldTransforms = targets.ToDictionary(index => index,
             index => SceneHierarchyService.GetWorldTransform(_sceneObjects, _sceneObjects[index].Id));
