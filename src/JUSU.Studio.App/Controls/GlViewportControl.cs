@@ -435,7 +435,7 @@ public sealed class GlViewportControl : OpenGlControlBase
         out vec4 FragColor;
         void main()
         {
-            vec3 normal = normalize(vNormal);
+            vec3 normal = dot(vNormal, vNormal) > 1e-8 ? normalize(vNormal) : vec3(0.0, 1.0, 0.0);
             float diffuse = max(dot(normal, normalize(vec3(-0.45, 0.8, 0.55))), 0.0);
             float roughness = clamp(vMaterial.y, 0.04, 1.0);
             float metallic = clamp(vMaterial.x, 0.0, 1.0);
