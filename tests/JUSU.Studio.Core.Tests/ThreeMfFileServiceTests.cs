@@ -31,7 +31,7 @@ public sealed class ThreeMfFileServiceTests
     }
 
     [Fact]
-    public async Task ImportAsync_AppliesBuildItemTransform()
+    public void Import_AppliesBuildItemTransform()
     {
         var bytes = CreateArchive("""
             <?xml version="1.0" encoding="UTF-8"?>
