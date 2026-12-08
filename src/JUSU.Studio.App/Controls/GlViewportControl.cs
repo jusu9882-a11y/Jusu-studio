@@ -316,6 +316,8 @@ public sealed class GlViewportControl : OpenGlControlBase
     private Point _lastPointer;
     private int _gizmoAxis = -1;
     private string _gizmoMode = "Move";
+    private TransformSpace _transformSpace = TransformSpace.World;
+    public TransformSpace CurrentTransformSpace => _transformSpace;
     private SceneTransform _gizmoStartTransform;
     private float _gizmoStartAngle;
     private Vector2 _gizmoScreenDirection;
@@ -705,6 +707,20 @@ public sealed class GlViewportControl : OpenGlControlBase
         RebuildSceneMesh();
         _camera.Reset();
         FrameAll();
+    }
+
+    public void SetTransformSpace(TransformSpace space)
+    {
+        if (!Enum.IsDefined(space)) throw new ArgumentOutOfRangeException(nameof(space));
+        _transformSpace = space;
+        RequestNextFrameRendering();
+    }
+
+    private Vector3 GizmoAxisVector(int axis)
+    {
+        var basis = AxisVector(axis);
+        if (_transformSpace == TransformSpace.World || !HasSelection) return basis;
+        return CoordinateSystemService.LocalDirectionToWorld(basis, _sceneObjects[_selectedObjectIndex].Transform);
     }
 
     public void SetGizmoMode(string mode)
@@ -1510,27 +1526,16 @@ public sealed class GlViewportControl : OpenGlControlBase
     private void ApplyGizmoDrag(float delta, Point current)
     {
         if (!HasSelection || _gizmoStartTransforms.Count == 0) return;
-        var axis = AxisVector(_gizmoAxis);
+        var axis = GizmoAxisVector(_gizmoAxis);
         var anchor = _gizmoStartTransform;
         var anchorPosition = anchor.Position;
 
         if (_gizmoMode == "Move")
         {
-            var movement = axis * delta;
+            var snappedDelta = GridSnappingEnabled ? GridSnapService.Snap(delta, GridSnapIncrement) : delta;
+            var movement = axis * snappedDelta;
             foreach (var (index, start) in _gizmoStartTransforms)
-            {
-                var position = start.Position + movement;
-                if (GridSnappingEnabled)
-                {
-                    position = _gizmoAxis switch
-                    {
-                        0 => new Vector3(GridSnapService.Snap(position.X, GridSnapIncrement), position.Y, position.Z),
-                        1 => new Vector3(position.X, GridSnapService.Snap(position.Y, GridSnapIncrement), position.Z),
-                        _ => new Vector3(position.X, position.Y, GridSnapService.Snap(position.Z, GridSnapIncrement))
-                    };
-                }
-                _sceneObjects[index].Transform = start with { Position = position };
-            }
+                _sceneObjects[index].Transform = start with { Position = start.Position + movement };
         }
         else if (_gizmoMode == "Scale")
         {
@@ -1619,7 +1624,7 @@ public sealed class GlViewportControl : OpenGlControlBase
         var bestDistance = 13d;
         for (var axis = 0; axis < 3; axis++)
         {
-            var projectedEnd = ProjectToScreen(origin + AxisVector(axis) * 1.6f);
+            var projectedEnd = ProjectToScreen(origin + GizmoAxisVector(axis) * 1.6f);
             var dx = projectedEnd.X - projectedOrigin.X;
             var dy = projectedEnd.Y - projectedOrigin.Y;
             var lengthSquared = dx * dx + dy * dy;
@@ -1747,9 +1752,9 @@ public sealed class GlViewportControl : OpenGlControlBase
         else
         {
             var length = _gizmoMode == "Scale" ? 1.6f : 1.6f;
-            AddGizmoLine(vertices, origin, origin + Vector3.UnitX * length, 1f, 0.22f, 0.2f);
-            AddGizmoLine(vertices, origin, origin + Vector3.UnitY * length, 0.25f, 0.9f, 0.35f);
-            AddGizmoLine(vertices, origin, origin + Vector3.UnitZ * length, 0.2f, 0.55f, 1f);
+            AddGizmoLine(vertices, origin, origin + GizmoAxisVector(0) * length, 1f, 0.22f, 0.2f);
+            AddGizmoLine(vertices, origin, origin + GizmoAxisVector(1) * length, 0.25f, 0.9f, 0.35f);
+            AddGizmoLine(vertices, origin, origin + GizmoAxisVector(2) * length, 0.2f, 0.55f, 1f);
         }
         _gl.BindBuffer(BufferTargetARB.ArrayBuffer, _gizmoVbo);
         var data = vertices.ToArray();
