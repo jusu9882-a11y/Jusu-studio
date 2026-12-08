@@ -968,7 +968,7 @@ public partial class MainWindow : Window
             if (DataContext is MainWindowViewModel vm) vm.ProjectStatus = message;
             RefreshObjectSelector();
         }
-        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or ArgumentOutOfRangeException)
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
         {
             if (DataContext is MainWindowViewModel vm) vm.ProjectStatus = $"CAD operation rejected: {ex.Message}";
         }
