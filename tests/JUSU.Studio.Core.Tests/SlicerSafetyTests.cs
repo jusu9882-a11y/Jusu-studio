@@ -63,6 +63,34 @@ public sealed class SlicerSafetyTests
     }
 
     [Fact]
+    public void Slice_UsesParentComposedWorldTransforms()
+    {
+        var parentMesh = new MeshData("Parent", [Vector3.Zero, Vector3.UnitX, Vector3.UnitY]);
+        var parent = new SceneObject("Parent", parentMesh)
+        {
+            Transform = new SceneTransform { Position = new Vector3(5, 0, 0) }
+        };
+        var child = new SceneObject("Child", PrimitiveFactory.CreateCube()) { ParentId = parent.Id };
+
+        var result = SlicerEngine.Slice([parent, child],
+            new PrintProfile { BedWidth = 100, BedDepth = 100 });
+
+        Assert.Equal(5.5f, result.ModelWidth, 3);
+    }
+
+    [Fact]
+    public void Slice_ExcludesChildrenOfHiddenParents()
+    {
+        var parent = new SceneObject("Hidden parent",
+            new MeshData("Parent", [Vector3.Zero, Vector3.UnitX, Vector3.UnitY])) { IsHidden = true };
+        var child = new SceneObject("Child", PrimitiveFactory.CreateCube()) { ParentId = parent.Id };
+
+        var error = Assert.Throws<InvalidOperationException>(() => SlicerEngine.Slice([parent, child]));
+
+        Assert.Contains("visible objects", error.Message, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
     public void Slice_RejectsInvalidProfileBeforeProcessingScene()
     {
         var item = new SceneObject("Cube", PrimitiveFactory.CreateCube());
