@@ -77,15 +77,6 @@ public partial class MainWindow : Window
         SyncMeasurementInspector();
     }
 
-    private void InspectorTransformSpace_SelectionChanged(object? sender, SelectionChangedEventArgs e)
-    {
-        if (DataContext is not MainWindowViewModel vm) return;
-        Viewport.SetTransformSpace(vm.SelectedTransformSpace == "Local"
-            ? JUSU.Studio.Core.Scene.TransformSpace.Local
-            : JUSU.Studio.Core.Scene.TransformSpace.World);
-        SyncTransformInspector();
-    }
-
     private void SyncTransformInspector()
     {
         if (DataContext is not MainWindowViewModel vm) return;
@@ -963,10 +954,13 @@ public partial class MainWindow : Window
 
     private void TransformSpace_SelectionChanged(object? sender, SelectionChangedEventArgs e)
     {
-        if (TransformSpaceSelector.SelectedIndex >= 0)
-            Viewport.SetTransformSpace(TransformSpaceSelector.SelectedIndex == 0
-                ? JUSU.Studio.Core.Scene.TransformSpace.World
-                : JUSU.Studio.Core.Scene.TransformSpace.Local);
+        if (DataContext is not MainWindowViewModel vm) return;
+        if (sender is ComboBox combo && combo.SelectedItem is string selectedSpace)
+            vm.SelectedTransformSpace = selectedSpace;
+        Viewport.SetTransformSpace(vm.SelectedTransformSpace == "Local"
+            ? TransformSpace.Local
+            : TransformSpace.World);
+        SyncTransformInspector();
     }
 
     private void GizmoMode_Click(object? sender, RoutedEventArgs e)
