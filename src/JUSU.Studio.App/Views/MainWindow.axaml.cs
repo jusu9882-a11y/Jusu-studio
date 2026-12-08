@@ -84,9 +84,13 @@ public partial class MainWindow : Window
         if (!string.IsNullOrWhiteSpace(Viewport.SelectedGroupName))
             vm.GroupName = Viewport.SelectedGroupName;
         if (Viewport.SelectedTransform is not { } transform) return;
-        var inspectorPosition = vm.SelectedTransformSpace == "Local"
-            ? CoordinateSystemService.WorldDirectionToLocal(transform.Position, transform)
-            : transform.Position;
+        var inspectorPosition = vm.SelectedTransformSpace switch
+        {
+            "Local" => CoordinateSystemService.WorldDirectionToLocal(transform.Position, transform),
+            "Work Plane" when Viewport.ActiveWorkPlane is { } workPlane =>
+                CoordinateFrameService.WorldPointToLocal(transform.Position, CoordinateFrameService.FromWorkPlane(workPlane)),
+            _ => transform.Position
+        };
         vm.PositionX = inspectorPosition.X.ToString("0.###", CultureInfo.InvariantCulture);
         vm.PositionY = inspectorPosition.Y.ToString("0.###", CultureInfo.InvariantCulture);
         vm.PositionZ = inspectorPosition.Z.ToString("0.###", CultureInfo.InvariantCulture);
@@ -594,6 +598,8 @@ public partial class MainWindow : Window
         {
             if (vm.SelectedTransformSpace == "Local")
                 position = CoordinateSystemService.LocalDirectionToWorld(position, Viewport.SelectedTransform!);
+            else if (vm.SelectedTransformSpace == "Work Plane" && Viewport.ActiveWorkPlane is { } workPlane)
+                position = CoordinateFrameService.LocalPointToWorld(position, CoordinateFrameService.FromWorkPlane(workPlane));
             var applied = Viewport.SetSelectionTransform(new SceneTransform
             {
                 Position = position,
@@ -959,9 +965,17 @@ public partial class MainWindow : Window
         if (DataContext is not MainWindowViewModel vm) return;
         if (sender is ComboBox combo && combo.SelectedItem is string selectedSpace)
             vm.SelectedTransformSpace = selectedSpace;
-        Viewport.SetTransformSpace(vm.SelectedTransformSpace == "Local"
-            ? TransformSpace.Local
-            : TransformSpace.World);
+        if (vm.SelectedTransformSpace == "Work Plane" && Viewport.ActiveWorkPlane is null)
+        {
+            vm.SelectedTransformSpace = "World";
+            vm.ProjectStatus = "Create and activate a work plane before using Work Plane transform space.";
+        }
+        Viewport.SetTransformSpace(vm.SelectedTransformSpace switch
+        {
+            "Local" => TransformSpace.Local,
+            "Work Plane" => TransformSpace.WorkPlane,
+            _ => TransformSpace.World
+        });
         SyncTransformInspector();
     }
 
