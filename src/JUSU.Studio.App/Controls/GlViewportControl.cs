@@ -143,16 +143,20 @@ public sealed class GlViewportControl : OpenGlControlBase
         get
         {
             var rows = new List<string>();
-            foreach (var group in _sceneObjects.Where(item => !string.IsNullOrWhiteSpace(item.GroupName))
-                         .GroupBy(item => item.GroupName!, StringComparer.Ordinal))
-            {
-                var collapsed = _collapsedGroups.Contains(group.Key);
-                rows.Add($"{(collapsed ? "▸" : "▾")} {group.Key} ({group.Count()})");
-                if (!collapsed)
-                    rows.AddRange(group.Select(item => $"   {item.Name}"));
-            }
-            rows.AddRange(_sceneObjects.Where(item => string.IsNullOrWhiteSpace(item.GroupName)).Select(item => item.Name));
+            var children = _sceneObjects.Where(item => item.ParentId is not null)
+                .GroupBy(item => item.ParentId!.Value).ToDictionary(group => group.Key, group => group.ToArray());
+            foreach (var root in _sceneObjects.Where(item => item.ParentId is null))
+                Append(root, 0);
             return rows;
+
+            void Append(SceneObject item, int depth)
+            {
+                var hasChildren = children.TryGetValue(item.Id, out var descendants) && descendants.Length > 0;
+                var groupLabel = string.IsNullOrWhiteSpace(item.GroupName) ? string.Empty : $"  [{item.GroupName}]";
+                rows.Add($"{new string(' ', depth * 3)}{(hasChildren ? "▾" : "•")} {item.Name}{groupLabel}");
+                if (hasChildren)
+                    foreach (var child in descendants!) Append(child, depth + 1);
+            }
         }
     }
     public IReadOnlyList<int> HierarchyRowObjectIndices
@@ -160,33 +164,54 @@ public sealed class GlViewportControl : OpenGlControlBase
         get
         {
             var rows = new List<int>();
-            foreach (var group in _sceneObjects.Where(item => !string.IsNullOrWhiteSpace(item.GroupName))
-                         .GroupBy(item => item.GroupName!, StringComparer.Ordinal))
-            {
-                rows.Add(-1);
-                if (!_collapsedGroups.Contains(group.Key))
-                    rows.AddRange(group.Select(item => _sceneObjects.IndexOf(item)));
-            }
-            rows.AddRange(_sceneObjects.Select((item, index) => (item, index))
-                .Where(pair => string.IsNullOrWhiteSpace(pair.item.GroupName)).Select(pair => pair.index));
+            var children = _sceneObjects.Select((item, index) => (item, index))
+                .Where(pair => pair.item.ParentId is not null)
+                .GroupBy(pair => pair.item.ParentId!.Value)
+                .ToDictionary(group => group.Key, group => group.ToArray());
+            foreach (var root in _sceneObjects.Select((item, index) => (item, index)).Where(pair => pair.item.ParentId is null))
+                Append(root.item, root.index);
             return rows;
+
+            void Append(SceneObject item, int index)
+            {
+                rows.Add(index);
+                if (children.TryGetValue(item.Id, out var descendants))
+                    foreach (var child in descendants) Append(child.item, child.index);
+            }
         }
     }
-    public IReadOnlyList<string?> HierarchyRowGroupNames
+    public IReadOnlyList<string?> HierarchyRowGroupNames => Enumerable.Repeat<string?>(null, HierarchyRows.Count).ToArray();
+    public string? SelectedParentName => HasSelection && _sceneObjects[_selectedObjectIndex].ParentId is { } parentId
+        ? _sceneObjects.FirstOrDefault(item => item.Id == parentId)?.Name
+        : null;
+    public IReadOnlyList<string> ParentObjectNames => _sceneObjects
+        .Where(item => !HasSelection || item.Id != _sceneObjects[_selectedObjectIndex].Id)
+        .Select(item => item.Name).ToArray();
+
+    public bool SetSelectedParent(Guid? parentId)
     {
-        get
+        if (!HasSelection || _selectedObjectIndices.Count != 1 || _sceneObjects[_selectedObjectIndex].IsLocked)
+            return false;
+        var child = _sceneObjects[_selectedObjectIndex];
+        if (child.ParentId == parentId) return true;
+        if (parentId is { } targetId)
         {
-            var rows = new List<string?>();
-            foreach (var group in _sceneObjects.Where(item => !string.IsNullOrWhiteSpace(item.GroupName))
-                         .GroupBy(item => item.GroupName!, StringComparer.Ordinal))
-            {
-                rows.Add(group.Key);
-                if (!_collapsedGroups.Contains(group.Key))
-                    rows.AddRange(group.Select(_ => (string?)null));
-            }
-            rows.AddRange(_sceneObjects.Where(item => string.IsNullOrWhiteSpace(item.GroupName)).Select(_ => (string?)null));
-            return rows;
+            var parent = _sceneObjects.FirstOrDefault(item => item.Id == targetId);
+            if (parent is null || parent.IsHidden && child.IsHidden) return false;
+            if (parent.IsLocked) return false;
         }
+        try
+        {
+            SceneHierarchyService.SetParent(_sceneObjects, child.Id, parentId, preserveWorldTransform: true);
+        }
+        catch (InvalidOperationException)
+        {
+            return false;
+        }
+        SaveUndoState();
+        SceneHierarchyService.SetParent(_sceneObjects, child.Id, parentId, preserveWorldTransform: true);
+        RebuildSceneMesh();
+        return true;
     }
 
     public bool ToggleGroupCollapsed(string groupName)
@@ -327,7 +352,7 @@ public sealed class GlViewportControl : OpenGlControlBase
     private Dictionary<int, SceneTransform> _gizmoStartTransforms = [];
     private readonly OrbitCamera _camera = new();
 
-    private sealed record ObjectState(string Name, string? GroupName, bool IsHidden, bool IsLocked, MeshData Mesh, SceneTransform Transform);
+    private sealed record ObjectState(Guid Id, Guid? ParentId, string Name, string? GroupName, bool IsHidden, bool IsLocked, MeshData Mesh, SceneTransform Transform);
     private sealed record EditorState(ObjectState[] Objects, int SelectedIndex, int[] SelectedIndices, string[] CollapsedGroups, MeasurementUnit SceneUnit, ConstructionWorkPlane[] WorkPlanes, string? ActiveWorkPlaneId);
 
     private static readonly float[] GridVertices = BuildGridVertices();
@@ -746,7 +771,7 @@ public sealed class GlViewportControl : OpenGlControlBase
     public bool FrameSelected()
     {
         if (!HasSelection) return false;
-        _camera.Focus(_sceneObjects[_selectedObjectIndex].Transform.Position);
+        _camera.Focus(SceneHierarchyService.GetWorldPosition(_sceneObjects, _sceneObjects[_selectedObjectIndex].Id));
         RequestNextFrameRendering();
         return true;
     }
@@ -755,6 +780,7 @@ public sealed class GlViewportControl : OpenGlControlBase
     {
         if (_selectedObjectIndices.Count == 0) return false;
 
+        var worldMatrices = SceneHierarchyService.GetWorldMatrices(_sceneObjects);
         var minimum = new Vector3(float.PositiveInfinity);
         var maximum = new Vector3(float.NegativeInfinity);
         var hasVertex = false;
@@ -762,7 +788,7 @@ public sealed class GlViewportControl : OpenGlControlBase
         {
             if (index < 0 || index >= _sceneObjects.Count) continue;
             var item = _sceneObjects[index];
-            var matrix = item.Transform.ToMatrix();
+            var matrix = worldMatrices[item.Id];
             foreach (var vertex in item.Mesh.Vertices)
             {
                 var world = Vector3.Transform(vertex, matrix);
@@ -1342,14 +1368,14 @@ public sealed class GlViewportControl : OpenGlControlBase
     }
 
     private EditorState CaptureState() =>
-        new(_sceneObjects.Select(item => new ObjectState(item.Name, item.GroupName, item.IsHidden, item.IsLocked, item.Mesh, item.Transform)).ToArray(),
+        new(_sceneObjects.Select(item => new ObjectState(item.Id, item.ParentId, item.Name, item.GroupName, item.IsHidden, item.IsLocked, item.Mesh, item.Transform)).ToArray(),
             _selectedObjectIndex, _selectedObjectIndices.ToArray(), _collapsedGroups.ToArray(), SceneUnit, _workPlanes.ToArray(), _activeWorkPlaneId);
 
     private void RestoreState(EditorState state)
     {
         _sceneObjects.Clear();
         foreach (var item in state.Objects)
-            _sceneObjects.Add(new SceneObject(item.Name, item.Mesh) { GroupName = item.GroupName, IsHidden = item.IsHidden, IsLocked = item.IsLocked, Transform = item.Transform });
+            _sceneObjects.Add(new SceneObject(item.Name, item.Mesh, item.Id) { ParentId = item.ParentId, GroupName = item.GroupName, IsHidden = item.IsHidden, IsLocked = item.IsLocked, Transform = item.Transform });
         SceneUnit = state.SceneUnit;
         _workPlanes.Clear();
         _workPlanes.AddRange(state.WorkPlanes);
@@ -1448,7 +1474,7 @@ public sealed class GlViewportControl : OpenGlControlBase
         for (var i = 0; i < _sceneObjects.Count; i++)
         {
             if (_sceneObjects[i].IsHidden || _sceneObjects[i].IsLocked) continue;
-            var position = _sceneObjects[i].Transform.Position - _camera.Target;
+            var position = SceneHierarchyService.GetWorldPosition(_sceneObjects, _sceneObjects[i].Id) - _camera.Target;
             var cy = MathF.Cos(_camera.Yaw);
             var sy = MathF.Sin(_camera.Yaw);
             var cp = MathF.Cos(_camera.Pitch);
@@ -1741,7 +1767,7 @@ public sealed class GlViewportControl : OpenGlControlBase
     private void DrawTransformGizmo()
     {
         if (_gl is null || !HasSelection) return;
-        var origin = _sceneObjects[_selectedObjectIndex].Transform.Position;
+        var origin = Vector3.Transform(Vector3.Zero, SceneHierarchyService.GetWorldMatrix(_sceneObjects, _sceneObjects[_selectedObjectIndex].Id));
         var vertices = new List<float>(720);
         if (_gizmoMode == "Rotate")
         {
