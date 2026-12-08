@@ -35,50 +35,49 @@
       <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,16">
         <StackPanel Spacing="3">
           <TextBlock Text="{Binding ActiveWorkspace}" FontSize="26" FontWeight="SemiBold" />
-          <TextBlock Text="A clear workspace for your 3D creation process." Foreground="#929DB2" />
+          <TextBlock Text="Focused tools for modelling, scene editing and printing." Foreground="#929DB2" />
         </StackPanel>
         <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Disabled" HorizontalScrollBarVisibility="Auto" VerticalAlignment="Center">
           <StackPanel x:Name="ToolbarActions" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-
-          <Button Content="New Save" Click="SaveProject_Click" / Tag="Build">
-          <Button Content="Open" Click="OpenProject_Click" / Tag="Build">
-          <Button Content="Import OBJ/STL/PLY/GLB/3MF" Click="ImportMesh_Click" / Tag="Build">
-          <Button Content="Export OBJ" Click="ExportObj_Click" / Tag="Build">
-          <Button Content="Export STL" Click="ExportStl_Click" / Tag="Build">
-          <Button Content="Export GLB" Click="ExportGlb_Click" / Tag="Build">
-          <Button Content="Export PLY" Click="ExportPly_Click" / Tag="Build">
-          <Button Content="Export 3MF" Click="ExportThreeMf_Click" / Tag="Build">
-          <Button Content="Slice &amp; Export G-code" Click="SliceGCode_Click" / Tag="Print">
-          <Button Content="Preview Slice" Click="PreviewSlice_Click" / Tag="Print">
-          <Button Content="Undo" Click="Undo_Click" / Tag="Scene">
-          <Button Content="Redo" Click="Redo_Click" / Tag="Scene">
-          <Button Content="Duplicate" Click="Duplicate_Click" / Tag="Scene">
-          <Button Content="Delete" Click="Delete_Click" / Tag="Scene">
-          <Button Content="Repair Mesh" Click="RepairMesh_Click" / Tag="Scene">
-          <Button Content="Validate Mesh" Click="InspectTopology_Click" / Tag="Scene">
-          <Button Content="＋ Cube" Click="AddCube_Click" / Tag="Scene">
-          <Button Content="Sphere" Click="AddSphere_Click" / Tag="Scene">
-          <Button Content="Cylinder" Click="AddCylinder_Click" / Tag="Scene">
-          <Button Content="Plane" Click="AddPlane_Click" / Tag="Scene">
-          <ComboBox x:Name="ObjectSelector" Width="145" PlaceholderText="Select object" SelectionChanged="ObjectSelector_SelectionChanged" / Tag="Scene">
-          <Button Content="X −" CommandParameter="left" Click="Transform_Click" / Tag="Scene">
-          <Button Content="X +" CommandParameter="right" Click="Transform_Click" />
-          <Button Content="Move Gizmo" CommandParameter="Move" Click="GizmoMode_Click" / Tag="Scene">
-          <Button Content="Rotate Gizmo" CommandParameter="Rotate" Click="GizmoMode_Click" />
-          <Button Content="Scale Gizmo" CommandParameter="Scale" Click="GizmoMode_Click" />
-          <TextBlock Text="Transform space" VerticalAlignment="Center" />
-          <ComboBox x:Name="TransformSpaceSelector" Width="100" ItemsSource="{Binding TransformSpaces}" SelectedItem="{Binding SelectedTransformSpace, Mode=TwoWay}" SelectionChanged="TransformSpace_SelectionChanged" / Tag="Scene">
-          <Button Content="Frame Selected" Click="FrameSelected_Click" / Tag="Scene">
-          <Button Content="Frame Selection" Click="FrameSelection_Click" / Tag="Scene">
-          <Button Content="Frame All" Click="FrameAll_Click" / Tag="Scene">
-          <Button Content="Reset View" Click="ResetView_Click" / Tag="Scene">
-          <Button Content="Rotate +15°" Click="Rotate_Click" / Tag="Scene">
-          <Button Content="Scale +" Click="ScaleUp_Click" / Tag="Scene">
-          <Button Content="Scale −" Click="ScaleDown_Click" / Tag="Scene">
-
+            <Button Content="Save" Click="SaveProject_Click" Tag="Build" />
+            <Button Content="Open" Click="OpenProject_Click" Tag="Build" />
+            <Button Content="Import Mesh" Click="ImportMesh_Click" Tag="Build" />
+            <Button Content="Export OBJ" Click="ExportObj_Click" Tag="Build" />
+            <Button Content="Export STL" Click="ExportStl_Click" Tag="Build" />
+            <Button Content="Export GLB" Click="ExportGlb_Click" Tag="Build" />
+            <Button Content="Export PLY" Click="ExportPly_Click" Tag="Build" />
+            <Button Content="Export 3MF" Click="ExportThreeMf_Click" Tag="Build" />
+            <Button Content="Slice &amp; Export G-code" Click="SliceGCode_Click" Tag="Print" />
+            <Button Content="Preview Slice" Click="PreviewSlice_Click" Tag="Print" />
+            <Button Content="Undo" Click="Undo_Click" Tag="Scene" />
+            <Button Content="Redo" Click="Redo_Click" Tag="Scene" />
+            <Button Content="Duplicate" Click="Duplicate_Click" Tag="Scene" />
+            <Button Content="Delete" Click="Delete_Click" Tag="Scene" />
+            <Button Content="Repair Mesh" Click="RepairMesh_Click" Tag="Scene" />
+            <Button Content="Validate Mesh" Click="InspectTopology_Click" Tag="Scene" />
+            <Button Content="＋ Cube" Click="AddCube_Click" Tag="Scene" />
+            <Button Content="Sphere" Click="AddSphere_Click" Tag="Scene" />
+            <Button Content="Cylinder" Click="AddCylinder_Click" Tag="Scene" />
+            <Button Content="Plane" Click="AddPlane_Click" Tag="Scene" />
+            <ComboBox x:Name="ObjectSelector" Width="145" PlaceholderText="Select object" SelectionChanged="ObjectSelector_SelectionChanged" Tag="Scene" />
+            <Button Content="X −" CommandParameter="left" Click="Transform_Click" Tag="Scene" />
+            <Button Content="X +" CommandParameter="right" Click="Transform_Click" Tag="Scene" />
+            <Button Content="Move Gizmo" CommandParameter="Move" Click="GizmoMode_Click" Tag="Scene" />
+            <Button Content="Rotate Gizmo" CommandParameter="Rotate" Click="GizmoMode_Click" Tag="Scene" />
+            <Button Content="Scale Gizmo" CommandParameter="Scale" Click="GizmoMode_Click" Tag="Scene" />
+            <TextBlock Text="Transform space" VerticalAlignment="Center" Tag="Scene" />
+            <ComboBox x:Name="TransformSpaceSelector" Width="100" ItemsSource="{Binding TransformSpaces}" SelectedItem="{Binding SelectedTransformSpace, Mode=TwoWay}" SelectionChanged="TransformSpace_SelectionChanged" Tag="Scene" />
+            <Button Content="Frame Selected" Click="FrameSelected_Click" Tag="Scene" />
+            <Button Content="Frame Selection" Click="FrameSelection_Click" Tag="Scene" />
+            <Button Content="Frame All" Click="FrameAll_Click" Tag="Scene" />
+            <Button Content="Reset View" Click="ResetView_Click" Tag="Scene" />
+            <Button Content="Rotate +15°" Click="Rotate_Click" Tag="Scene" />
+            <Button Content="Scale +" Click="ScaleUp_Click" Tag="Scene" />
+            <Button Content="Scale −" Click="ScaleDown_Click" Tag="Scene" />
           </StackPanel>
         </ScrollViewer>
-Row="1" Background="#171923" CornerRadius="12" ClipToBounds="True">
+      </Grid>
+      <Border Grid.Row="1" Background="#171923" CornerRadius="12" ClipToBounds="True">
         <Grid ColumnDefinitions="*,250">
           <Grid Grid.Column="0" RowDefinitions="*,Auto">
             <local:GlViewportControl x:Name="Viewport" Grid.Row="0" />
