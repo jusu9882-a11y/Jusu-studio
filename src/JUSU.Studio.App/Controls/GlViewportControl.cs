@@ -1495,6 +1495,20 @@ public sealed class GlViewportControl : OpenGlControlBase
         return $"Beveled selected edge(s) on {_sceneObjects[index].Name}. Undo is available.";
     }
 
+    public string SetSelectedMaterial(Vector3 baseColor, float metallic, float roughness)
+    {
+        if (!HasSelection || _selectedObjectIndices.Count != 1) return "Select exactly one object to edit its material.";
+        var index = _selectedObjectIndex;
+        if (SceneHierarchyService.IsEffectivelyLocked(_sceneObjects, _sceneObjects[index].Id))
+            return "Material editing blocked: unlock the selected object and its parents first.";
+        var material = new SceneMaterial(baseColor, metallic, roughness);
+        if (material == _sceneObjects[index].Material) return "Material is unchanged.";
+        SaveUndoState();
+        _sceneObjects[index].Material = material;
+        RebuildSceneMesh();
+        return $"Material updated for {_sceneObjects[index].Name}. Undo is available.";
+    }
+
     public string SmoothSelectedMesh(int iterations, float strength, bool preserveBoundary = true)
     {
         if (!HasSelection || _selectedObjectIndices.Count != 1) return "Select exactly one mesh object.";
