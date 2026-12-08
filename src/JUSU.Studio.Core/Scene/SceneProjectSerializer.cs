@@ -10,7 +10,7 @@ public sealed record SceneProjectData(IReadOnlyList<SceneObject> Objects, Measur
 
 public static class SceneProjectSerializer
 {
-    private const int CurrentFormatVersion = 4;
+    private const int CurrentFormatVersion = 5;
     private const int MaximumWorkPlanes = 64;
     private const int MaximumObjects = 1000;
     private const int MaximumVertexCountPerObject = 2_000_000;
@@ -49,6 +49,7 @@ public static class SceneProjectSerializer
         ArgumentNullException.ThrowIfNull(objects);
         ArgumentNullException.ThrowIfNull(workPlanes);
         ValidateObjectCollection(objects);
+        SceneHierarchyService.Validate(objects);
         ValidateWorkPlanes(workPlanes, activeWorkPlaneId);
         var document = new ProjectDocument
         {
@@ -62,6 +63,8 @@ public static class SceneProjectSerializer
             }).ToList(),
             Objects = objects.Select(item => new ProjectObject
             {
+                Id = item.Id,
+                ParentId = item.ParentId,
                 Name = item.Name,
                 GroupName = item.GroupName,
                 IsHidden = item.IsHidden,
@@ -91,7 +94,7 @@ public static class SceneProjectSerializer
             source, JsonOptions, cancellationToken)
             ?? throw new InvalidDataException("The project file is empty or invalid.");
 
-        if (document.FormatVersion is not (1 or 2 or 3 or CurrentFormatVersion))
+        if (document.FormatVersion is not (1 or 2 or 3 or 4 or CurrentFormatVersion))
             throw new InvalidDataException($"Unsupported JUSU project format version: {document.FormatVersion}.");
         if (document.Objects is null || document.Objects.Count > MaximumObjects)
             throw new InvalidDataException("The project contains an invalid number of scene objects.");
@@ -126,8 +129,11 @@ public static class SceneProjectSerializer
             for (var i = 0; i < vertices.Length; i++)
                 vertices[i] = new Vector3(item.Vertices[i * 3], item.Vertices[i * 3 + 1], item.Vertices[i * 3 + 2]);
 
-            result.Add(new SceneObject(item.Name, new Geometry.MeshData(item.MeshName, vertices))
+            var objectId = document.FormatVersion >= 5 ? item.Id : Guid.NewGuid();
+            if (objectId == Guid.Empty) throw new InvalidDataException("The project contains an invalid scene object identifier.");
+            result.Add(new SceneObject(item.Name, new Geometry.MeshData(item.MeshName, vertices), objectId)
             {
+                ParentId = document.FormatVersion >= 5 ? item.ParentId : null,
                 GroupName = string.IsNullOrWhiteSpace(item.GroupName) ? null : item.GroupName,
                 IsHidden = item.IsHidden,
                 IsLocked = item.IsLocked,
@@ -139,6 +145,9 @@ public static class SceneProjectSerializer
                 }
             });
         }
+        try { SceneHierarchyService.Validate(result); }
+        catch (ArgumentException ex) { throw new InvalidDataException($"The project contains an invalid scene hierarchy: {ex.Message}", ex); }
+
         var workPlanes = document.FormatVersion < 4
             ? new List<ConstructionWorkPlane>()
             : (document.WorkPlanes ?? throw new InvalidDataException("The project work-plane collection is missing."))
@@ -237,6 +246,8 @@ public static class SceneProjectSerializer
 
     private sealed class ProjectObject
     {
+        public Guid Id { get; set; }
+        public Guid? ParentId { get; set; }
         public string Name { get; set; } = string.Empty;
         public string MeshName { get; set; } = string.Empty;
         public string? GroupName { get; set; }
