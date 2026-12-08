@@ -359,6 +359,7 @@ public sealed class GlViewportControl : OpenGlControlBase
     private Point _gizmoStartPointer;
     private Vector3 _gizmoStartPosition;
     private Dictionary<int, SceneTransform> _gizmoStartTransforms = [];
+    private Dictionary<int, SceneTransform> _gizmoStartWorldTransforms = [];
     private readonly OrbitCamera _camera = new();
 
     private sealed record ObjectState(Guid Id, Guid? ParentId, string Name, string? GroupName, bool IsHidden, bool IsLocked, MeshData Mesh, SceneTransform Transform);
@@ -1155,7 +1156,8 @@ public sealed class GlViewportControl : OpenGlControlBase
         if (!HasSelection || _sceneObjects[_selectedObjectIndex].IsLocked) return;
         SaveUndoState();
         var item = _sceneObjects[_selectedObjectIndex];
-        item.Transform = item.Transform with { Position = item.Transform.Position + delta };
+        var localDelta = WorldDirectionToParentLocal(item, delta);
+        item.Transform = item.Transform with { Position = item.Transform.Position + localDelta };
         RebuildSceneMesh();
     }
 
@@ -1583,8 +1585,19 @@ public sealed class GlViewportControl : OpenGlControlBase
         SaveUndoState();
         _gizmoStartTransform = selectedTransform;
         _gizmoStartPosition = origin;
-        _gizmoStartTransforms = GetGizmoTargetIndices()
-            .ToDictionary(index => index, index => _sceneObjects[index].Transform);
+        var targets = GetGizmoTargetIndices();
+        _gizmoStartTransforms = targets.ToDictionary(index => index, index => _sceneObjects[index].Transform);
+        _gizmoStartWorldTransforms = targets.ToDictionary(index => index,
+            index => SceneHierarchyService.GetWorldTransform(_sceneObjects, _sceneObjects[index].Id));
+    }
+
+    private Vector3 WorldDirectionToParentLocal(SceneObject item, Vector3 direction)
+    {
+        if (item.ParentId is not { } parentId) return direction;
+        var parentWorld = SceneHierarchyService.GetWorldMatrix(_sceneObjects, parentId);
+        if (!Matrix4x4.Invert(parentWorld, out var inverseParent))
+            throw new InvalidOperationException("The parent transform is singular.");
+        return Vector3.TransformNormal(direction, inverseParent);
     }
 
     private void ApplyGizmoDrag(float delta, Point current)
@@ -1599,7 +1612,10 @@ public sealed class GlViewportControl : OpenGlControlBase
             var snappedDelta = GridSnappingEnabled ? GridSnapService.Snap(delta, GridSnapIncrement) : delta;
             var movement = axis * snappedDelta;
             foreach (var (index, start) in _gizmoStartTransforms)
-                _sceneObjects[index].Transform = start with { Position = start.Position + movement };
+            {
+                var localMovement = WorldDirectionToParentLocal(_sceneObjects[index], movement);
+                _sceneObjects[index].Transform = start with { Position = start.Position + localMovement };
+            }
         }
         else if (_gizmoMode == "Scale")
         {
@@ -1624,15 +1640,16 @@ public sealed class GlViewportControl : OpenGlControlBase
             }))
                 return;
 
-            foreach (var (index, start) in _gizmoStartTransforms)
+            foreach (var (index, start) in _gizmoStartWorldTransforms)
             {
                 var nextScale = start.Scale * ratio;
                 var relative = start.Position - anchorPosition;
-                _sceneObjects[index].Transform = start with
+                var desiredWorld = start with
                 {
                     Position = anchorPosition + relative * ratio,
                     Scale = nextScale
                 };
+                SceneHierarchyService.SetWorldTransform(_sceneObjects, _sceneObjects[index].Id, desiredWorld);
             }
         }
         else if (_gizmoMode == "Rotate")
@@ -1642,14 +1659,14 @@ public sealed class GlViewportControl : OpenGlControlBase
                 (float)(current.X - ProjectToScreen(anchorPosition).X));
             var degrees = (angle - _gizmoStartAngle) * (180f / MathF.PI);
             var rotation = Quaternion.CreateFromAxisAngle(Vector3.Normalize(axis), degrees);
-            foreach (var (index, start) in _gizmoStartTransforms)
+            foreach (var (index, start) in _gizmoStartWorldTransforms)
             {
                 var relative = start.Position - anchorPosition;
-                _sceneObjects[index].Transform = start with
+                var desiredWorld = CoordinateSystemService.ApplyWorldRotation(start, axis, degrees) with
                 {
-                    Position = anchorPosition + Vector3.Transform(relative, rotation),
-                    RotationDegrees = CoordinateSystemService.ApplyWorldRotation(start, axis, degrees).RotationDegrees
+                    Position = anchorPosition + Vector3.Transform(relative, rotation)
                 };
+                SceneHierarchyService.SetWorldTransform(_sceneObjects, _sceneObjects[index].Id, desiredWorld);
             }
         }
 
@@ -1661,7 +1678,7 @@ public sealed class GlViewportControl : OpenGlControlBase
         if (!HasSelection) return -1;
         var targets = GetGizmoTargetIndices();
         if (targets.Length == 0 || targets.Any(index => _sceneObjects[index].IsLocked)) return -1;
-        var selectedTransform = _sceneObjects[_selectedObjectIndex].Transform;
+        var selectedTransform = SceneHierarchyService.GetWorldTransform(_sceneObjects, _sceneObjects[_selectedObjectIndex].Id);
         var origin = selectedTransform.Position;
         var projectedOrigin = ProjectToScreen(origin);
         if (_gizmoMode == "Rotate")
