@@ -115,3 +115,22 @@ Local `.jusu` saves are written to a temporary file in the destination directory
 The viewport now builds scene geometry into an exactly sized interleaved GPU buffer rather than growing a `List<float>` and copying it to an array on every scene rebuild. Buffer construction is centralized in `SceneMeshBufferBuilder`, which resolves parent-composed transforms, filters effectively hidden objects, preserves per-object material parameters and selection highlighting, and validates scene hierarchy before producing upload data. GPU uploads use dynamic buffer usage because edits frequently rebuild the scene geometry.
 
 Automated regression tests verify exact buffer sizing, transformed positions, normals, material channels, hidden-object filtering, selection highlighting, parent transforms, invalid hierarchy rejection, and a larger multi-object scene. This is a targeted CPU-side allocation and correctness improvement, not a claim of a measured frames-per-second gain on physical GPUs. Hardware-specific profiling and further work such as frustum culling, incremental per-object GPU buffers, instancing, and background mesh preparation remain future optimizations.
+
+
+## Android preview
+
+The Android application lives in `src/JUSU.Studio.Android` and reuses the shared Core and Slicer libraries. It is a separate touch-first Avalonia application so the Windows desktop shell and its OpenGL viewport remain unchanged.
+
+The first Android preview includes a primitive mesh workspace, selectable scene objects, basic position controls, and a mesh wireframe preview. It is an early mobile foundation: desktop feature parity, full touch manipulation, project file workflows, mobile slicing controls, printer transport, and physical-device validation are not yet complete.
+
+- Android package ID: `dev.jusu.studio`
+- Minimum Android API: 23 (Android 6.0)
+- Build target: Android API 34
+- CI artifact: `JUSU-Studio-Android-preview` (installable debug-signed APK)
+- Build locally after installing the .NET Android workload and Android SDK:
+
+```bash
+dotnet workload install android
+dotnet publish src/JUSU.Studio.Android/JUSU.Studio.Android.csproj --configuration Debug --framework net8.0-android34.0 -p:AndroidPackageFormat=apk
+```
+
