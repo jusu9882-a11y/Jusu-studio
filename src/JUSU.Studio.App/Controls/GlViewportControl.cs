@@ -2196,37 +2196,7 @@ public sealed class GlViewportControl : OpenGlControlBase
             .ToHashSet(StringComparer.Ordinal);
         _collapsedGroups.IntersectWith(activeGroups);
 
-        var worldMatrices = SceneHierarchyService.GetWorldMatrices(_sceneObjects);
-        var hiddenIds = SceneHierarchyService.GetEffectivelyHiddenIds(_sceneObjects);
-        var data = new List<float>();
-        for (var i = 0; i < _sceneObjects.Count; i++)
-        {
-            var item = _sceneObjects[i];
-            var matrix = worldMatrices[item.Id];
-            if (hiddenIds.Contains(item.Id)) continue;
-            var selected = _selectedObjectIndices.Contains(i);
-            var color = item.Material.BaseColor;
-            if (selected) color = Vector3.Lerp(color, new Vector3(1f, 0.48f, 0.12f), 0.42f);
-            for (var vertexIndex = 0; vertexIndex < item.Mesh.Vertices.Count; vertexIndex += 3)
-            {
-                var a = Vector3.Transform(item.Mesh.Vertices[vertexIndex], matrix);
-                var b = Vector3.Transform(item.Mesh.Vertices[vertexIndex + 1], matrix);
-                var c = Vector3.Transform(item.Mesh.Vertices[vertexIndex + 2], matrix);
-                var cross = Vector3.Cross(b - a, c - a);
-                var normal = cross.LengthSquared() > 1e-20f ? Vector3.Normalize(cross) : Vector3.UnitY;
-                AddVertex(a, normal); AddVertex(b, normal); AddVertex(c, normal);
-            }
-
-            void AddVertex(Vector3 p, Vector3 normal)
-            {
-                data.Add(p.X); data.Add(p.Y); data.Add(p.Z);
-                data.Add(color.X); data.Add(color.Y); data.Add(color.Z);
-                data.Add(normal.X); data.Add(normal.Y); data.Add(normal.Z);
-                data.Add(item.Material.Metallic);
-                data.Add(item.Material.Roughness);
-            }
-        }
-        _pendingMesh = data.ToArray();
+        _pendingMesh = SceneMeshBufferBuilder.Build(_sceneObjects, _selectedObjectIndices);
         SceneChanged?.Invoke(this, EventArgs.Empty);
         RequestNextFrameRendering();
     }
