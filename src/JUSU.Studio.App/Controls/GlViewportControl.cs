@@ -2194,15 +2194,13 @@ public sealed class GlViewportControl : OpenGlControlBase
                 var c = Vector3.Transform(item.Mesh.Vertices[vertexIndex + 2], matrix);
                 var cross = Vector3.Cross(b - a, c - a);
                 var normal = cross.LengthSquared() > 1e-20f ? Vector3.Normalize(cross) : Vector3.UnitY;
-                AddVertex(a); AddVertex(b); AddVertex(c);
+                AddVertex(a, normal); AddVertex(b, normal); AddVertex(c, normal);
             }
 
-            void AddVertex(Vector3 p)
+            void AddVertex(Vector3 p, Vector3 normal)
             {
                 data.Add(p.X); data.Add(p.Y); data.Add(p.Z);
                 data.Add(color.X); data.Add(color.Y); data.Add(color.Z);
-                var normal = Vector3.Zero;
-                // The current triangle normal is supplied by the enclosing loop below.
                 data.Add(normal.X); data.Add(normal.Y); data.Add(normal.Z);
                 data.Add(item.Material.Metallic);
                 data.Add(item.Material.Roughness);
