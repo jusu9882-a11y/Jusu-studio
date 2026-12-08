@@ -3,6 +3,7 @@ name: Package JUSU Studio
 on:
   push:
     branches:
+      - main
       - feature/scene-grouping
     tags:
       - "v*"
@@ -149,11 +150,11 @@ jobs:
       - name: Install .NET Android workload
         run: dotnet workload install android
       - name: Publish installable Android preview APK
-        run: dotnet publish src/JUSU.Studio.Android/JUSU.Studio.Android.csproj --configuration Debug --framework net8.0-android34.0 -p:AndroidPackageFormat=apk
+        run: dotnet publish src/JUSU.Studio.Android/JUSU.Studio.Android.csproj --configuration Release --framework net8.0-android34.0 -p:AndroidPackageFormat=apk
       - name: Locate and stage APK
         shell: bash
         run: |
-          apk="$(find src/JUSU.Studio.Android/bin/Debug/net8.0-android34.0 -type f \( -name '*Signed.apk' -o -name '*.apk' \) | head -n 1)"
+          apk="$(find src/JUSU.Studio.Android/bin/Release/net8.0-android34.0 -type f \( -name '*Signed.apk' -o -name '*.apk' \) | head -n 1)"
           test -n "$apk"
           mkdir -p android-artifact
           cp "$apk" android-artifact/JUSU-Studio-Android-preview.apk
