@@ -24,10 +24,13 @@ Active development on a modular .NET 8+ and Avalonia architecture. Implemented f
 - Manifold edge bevel/chamfer with generated transition strips.
 - CAD mesh editing controls in the object inspector; operations are undoable and respect inherited object locking.
 
+- BSP-based Boolean Union, Subtract, and Intersect for two selected closed triangle solids. Operations use world-space transforms, replace the first selected object, consume the second, and are undoable.
+
 ### Current limitations
 
 - Scene transforms use position, Euler rotation, and positive scale (TRS). Reparenting or world-space edits that would require an unrepresentable shear are rejected rather than silently changing geometry.
 - This is not yet a certified engineering analysis tool. Structural simulation, advanced CAD kernels, STEP/IGES exchange, advanced surfacing, and printer-device management remain planned work.
+- Boolean operations require finite, non-degenerate, consistently wound closed manifold meshes with exactly shared edge coordinates; open/non-manifold meshes and empty intersections are rejected. Objects with child objects cannot currently participate. This is a triangle-mesh CSG foundation, not a certified B-rep CAD kernel.
 - Current CAD face/edge selection is index-based (zero-based triangle/edge indices), not yet direct viewport picking. Inset operates on selected triangles rather than merged polygon regions; extrusion currently requires coplanar, consistently oriented selections; bevel currently accepts only manifold edges with exactly two incident faces and shared exact vertex coordinates.
 - Build success does not replace real-world testing across supported operating systems, graphics hardware, printers, and engineering models.
 
