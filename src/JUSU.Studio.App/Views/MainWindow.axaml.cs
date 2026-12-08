@@ -621,21 +621,33 @@ public partial class MainWindow : Window
         }
         try
         {
-            if (vm.SelectedTransformSpace == "Local")
-                position = CoordinateSystemService.LocalDirectionToWorld(position, Viewport.SelectedTransform!);
-            else if (vm.SelectedTransformSpace == "Work Plane" && Viewport.ActiveWorkPlane is { } workPlane)
-                position = CoordinateFrameService.LocalPointToWorld(position, CoordinateFrameService.FromWorkPlane(workPlane));
-            var applied = Viewport.SetSelectionTransform(new SceneTransform
+            var desired = new SceneTransform { Position = position, RotationDegrees = rotation, Scale = scale };
+            bool applied;
+            if (Viewport.SelectionCount == 1)
             {
-                Position = position,
-                RotationDegrees = rotation,
-                Scale = scale
-            });
+                if (vm.SelectedTransformSpace == "Local")
+                    Viewport.SetSelectedTransform(desired);
+                else
+                {
+                    if (vm.SelectedTransformSpace == "Work Plane" && Viewport.ActiveWorkPlane is { } workPlane)
+                        desired = desired with { Position = CoordinateFrameService.LocalPointToWorld(position, CoordinateFrameService.FromWorkPlane(workPlane)) };
+                    Viewport.SetSelectedWorldTransform(desired);
+                }
+                applied = true;
+            }
+            else
+            {
+                if (vm.SelectedTransformSpace == "Local")
+                    desired = desired with { Position = CoordinateSystemService.LocalDirectionToWorld(position, Viewport.SelectedTransform!) };
+                else if (vm.SelectedTransformSpace == "Work Plane" && Viewport.ActiveWorkPlane is { } workPlane)
+                    desired = desired with { Position = CoordinateFrameService.LocalPointToWorld(position, CoordinateFrameService.FromWorkPlane(workPlane)) };
+                applied = Viewport.SetSelectionTransform(desired);
+            }
             vm.ProjectStatus = applied
                 ? $"Transform applied to {Viewport.SelectionCount} selected object(s), including selected group members."
                 : "The selection contains a locked object, or no editable objects are selected.";
         }
-        catch (ArgumentOutOfRangeException ex)
+        catch (Exception ex) when (ex is ArgumentOutOfRangeException or InvalidOperationException)
         {
             vm.ProjectStatus = ex.Message;
         }
