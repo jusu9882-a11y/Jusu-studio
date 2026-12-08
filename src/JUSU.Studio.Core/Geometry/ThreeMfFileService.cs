@@ -35,7 +35,8 @@ public static class ThreeMfFileService
         XNamespace ns = ModelNamespace;
         if (root?.Name != ns + "model")
             throw new InvalidDataException("The 3MF model part has an unsupported or missing Core namespace.");
-        var unitScale = GetUnitScale((string?)root.Attribute("unit"));\n        var resources = root.Element(ns + "resources")
+        var unitScale = GetUnitScale((string?)root.Attribute("unit"));
+        var resources = root.Element(ns + "resources")
             ?? throw new InvalidDataException("The 3MF model has no resources section.");
         var objectMeshes = new Dictionary<string, (string Name, Vector3[] Vertices)>(StringComparer.Ordinal);
         foreach (var element in resources.Elements(ns + "object"))
