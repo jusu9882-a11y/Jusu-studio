@@ -948,6 +948,49 @@ public partial class MainWindow : Window
             vm.ProjectStatus = Viewport.InspectSelectedTopology();
     }
 
+    private void ExtrudeFaces_Click(object? sender, RoutedEventArgs e) =>
+        RunCadEdit(() => Viewport.ExtrudeSelectedFaces(ParseIndices(CadFaceIndicesInput.Text),
+            ParseFiniteFloat(CadExtrudeDistanceInput.Text, "Extrusion distance")));
+
+    private void InsetFaces_Click(object? sender, RoutedEventArgs e) =>
+        RunCadEdit(() => Viewport.InsetSelectedFaces(ParseIndices(CadFaceIndicesInput.Text),
+            ParseFiniteFloat(CadInsetAmountInput.Text, "Inset amount")));
+
+    private void BevelEdges_Click(object? sender, RoutedEventArgs e) =>
+        RunCadEdit(() => Viewport.BevelSelectedEdges(ParseIndices(CadEdgeIndicesInput.Text),
+            ParseFiniteFloat(CadBevelWidthInput.Text, "Bevel width")));
+
+    private void RunCadEdit(Func<string> edit)
+    {
+        try
+        {
+            var message = edit();
+            if (DataContext is MainWindowViewModel vm) vm.ProjectStatus = message;
+            RefreshObjectSelector();
+        }
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or ArgumentOutOfRangeException)
+        {
+            if (DataContext is MainWindowViewModel vm) vm.ProjectStatus = $"CAD operation rejected: {ex.Message}";
+        }
+    }
+
+    private static int[] ParseIndices(string? text)
+    {
+        var tokens = (text ?? string.Empty).Split([',', ';', ' ', '\\t', '\\r', '\\n'],
+            StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        if (tokens.Length == 0 || tokens.Any(token => !int.TryParse(token, NumberStyles.Integer,
+                CultureInfo.InvariantCulture, out _)))
+            throw new ArgumentException("Enter one or more zero-based indices separated by commas.");
+        return tokens.Select(token => int.Parse(token, NumberStyles.Integer, CultureInfo.InvariantCulture)).ToArray();
+    }
+
+    private static float ParseFiniteFloat(string? text, string label)
+    {
+        if (!float.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var value) || !float.IsFinite(value))
+            throw new ArgumentException($"{label} must be a finite number.");
+        return value;
+    }
+
     private void RepairMesh_Click(object? sender, RoutedEventArgs e)
     {
         var message = Viewport.RepairSelectedMeshes();
