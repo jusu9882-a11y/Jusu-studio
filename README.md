@@ -19,11 +19,16 @@ Active development on a modular .NET 8+ and Avalonia architecture. Implemented f
 - Native `.jusu` project format v5, with backward reading support for v1–v4.
 - Parent-aware measurements, slicing, and OBJ/STL/GLB geometry export.
 - Construction work planes, coordinate spaces, grid snapping, mesh validation, repair, and G-code validation.
+- Triangle-face extrusion for consistently oriented coplanar face selections, including side-wall generation.
+- Triangle-face inset with inner caps and border geometry.
+- Manifold edge bevel/chamfer with generated transition strips.
+- CAD mesh editing controls in the object inspector; operations are undoable and respect inherited object locking.
 
 ### Current limitations
 
 - Scene transforms use position, Euler rotation, and positive scale (TRS). Reparenting or world-space edits that would require an unrepresentable shear are rejected rather than silently changing geometry.
 - This is not yet a certified engineering analysis tool. Structural simulation, advanced CAD kernels, STEP/IGES exchange, advanced surfacing, and printer-device management remain planned work.
+- Current CAD face/edge selection is index-based (zero-based triangle/edge indices), not yet direct viewport picking. Inset operates on selected triangles rather than merged polygon regions; extrusion currently requires coplanar, consistently oriented selections; bevel currently accepts only manifold edges with exactly two incident faces and shared exact vertex coordinates.
 - Build success does not replace real-world testing across supported operating systems, graphics hardware, printers, and engineering models.
 
 ## Planned modules
