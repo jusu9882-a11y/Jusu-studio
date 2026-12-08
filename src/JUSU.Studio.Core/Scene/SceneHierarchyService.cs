@@ -41,6 +41,50 @@ public static class SceneHierarchyService
         }
     }
 
+    public static IReadOnlySet<Guid> GetDescendantIds(IReadOnlyList<SceneObject> objects, Guid objectId)
+    {
+        ArgumentNullException.ThrowIfNull(objects);
+        Validate(objects);
+        if (!objects.Any(item => item.Id == objectId))
+            throw new KeyNotFoundException($"Scene object '{objectId}' was not found.");
+        var children = objects.Where(item => item.ParentId is not null)
+            .GroupBy(item => item.ParentId!.Value)
+            .ToDictionary(group => group.Key, group => group.Select(item => item.Id).ToArray());
+        var result = new HashSet<Guid>();
+        var pending = new Stack<Guid>();
+        pending.Push(objectId);
+        while (pending.Count > 0)
+        {
+            var current = pending.Pop();
+            if (!result.Add(current)) continue;
+            if (children.TryGetValue(current, out var descendants))
+                foreach (var childId in descendants) pending.Push(childId);
+        }
+        result.Remove(objectId);
+        return result;
+    }
+
+    public static bool IsEffectivelyHidden(IReadOnlyList<SceneObject> objects, Guid objectId) =>
+        HasInheritedFlag(objects, objectId, item => item.IsHidden);
+
+    public static bool IsEffectivelyLocked(IReadOnlyList<SceneObject> objects, Guid objectId) =>
+        HasInheritedFlag(objects, objectId, item => item.IsLocked);
+
+    private static bool HasInheritedFlag(IReadOnlyList<SceneObject> objects, Guid objectId, Func<SceneObject, bool> predicate)
+    {
+        ArgumentNullException.ThrowIfNull(objects);
+        Validate(objects);
+        var byId = objects.ToDictionary(item => item.Id);
+        if (!byId.TryGetValue(objectId, out var current))
+            throw new KeyNotFoundException($"Scene object '{objectId}' was not found.");
+        while (true)
+        {
+            if (predicate(current)) return true;
+            if (current.ParentId is not { } parentId) return false;
+            current = byId[parentId];
+        }
+    }
+
     public static Matrix4x4 GetWorldMatrix(IReadOnlyList<SceneObject> objects, Guid objectId)
     {
         ArgumentNullException.ThrowIfNull(objects);
