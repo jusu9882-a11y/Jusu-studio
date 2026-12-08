@@ -366,6 +366,102 @@ public sealed class MeshFileServiceTests
         Assert.Contains("visible objects", error.Message, StringComparison.OrdinalIgnoreCase);
     }
 
+    [Fact]
+    public async Task ImportAsync_ImportsAsciiPlyAndTriangulatesQuad()
+    {
+        const string ply = """
+            ply
+            format ascii 1.0
+            element vertex 4
+            property float x
+            property float y
+            property float z
+            element face 1
+            property list uchar int vertex_indices
+            end_header
+            0 0 0
+            1 0 0
+            1 1 0
+            0 1 0
+            4 0 1 2 3
+            """;
+        await using var source = new MemoryStream(Encoding.UTF8.GetBytes(ply));
+
+        var imported = await MeshFileService.ImportAsync(source, "quad.ply");
+
+        var item = Assert.Single(imported);
+        Assert.Equal("quad", item.Name);
+        Assert.Equal(6, item.Mesh.Vertices.Count);
+        Assert.Equal(Vector3.UnitX, item.Mesh.Vertices[1]);
+    }
+
+    [Fact]
+    public async Task ImportAsync_ImportsGlbExportedByJusuStudio()
+    {
+        await using var output = new MemoryStream();
+        await MeshFileService.ExportGlbAsync(output, [CreateTriangle()]);
+        output.Position = 0;
+
+        var imported = await MeshFileService.ImportAsync(output, "roundtrip.glb");
+
+        var item = Assert.Single(imported);
+        Assert.Equal(3, item.Mesh.Vertices.Count);
+        Assert.Equal(Vector3.UnitX, item.Mesh.Vertices[1]);
+    }
+
+    [Fact]
+    public async Task ImportAsync_RejectsBinaryPlyWithExplicitMessage()
+    {
+        const string header = "ply\nformat binary_little_endian 1.0\nelement vertex 3\nproperty float x\nproperty float y\nproperty float z\nelement face 1\nproperty list uchar int vertex_indices\nend_header\n";
+        await using var source = new MemoryStream(Encoding.UTF8.GetBytes(header));
+
+        var error = await Assert.ThrowsAsync<NotSupportedException>(() =>
+            MeshFileService.ImportAsync(source, "binary.ply"));
+
+        Assert.Contains("ASCII", error.Message);
+    }
+
+    [Fact]
+    public async Task ImportAsync_RejectsPlyFaceIndexOutsideVertexList()
+    {
+        const string ply = """
+            ply
+            format ascii 1.0
+            element vertex 3
+            property float x
+            property float y
+            property float z
+            element face 1
+            property list uchar int vertex_indices
+            end_header
+            0 0 0
+            1 0 0
+            0 1 0
+            3 0 1 3
+            """;
+        await using var source = new MemoryStream(Encoding.UTF8.GetBytes(ply));
+
+        await Assert.ThrowsAsync<InvalidDataException>(() =>
+            MeshFileService.ImportAsync(source, "invalid.ply"));
+    }
+
+    [Fact]
+    public async Task ExportPlyAsync_RoundTripsWorldTransformedTriangle()
+    {
+        var triangle = CreateTriangle();
+        triangle.Transform = new SceneTransform { Position = new Vector3(5, 0, 0) };
+        await using var output = new MemoryStream();
+
+        await MeshFileService.ExportPlyAsync(output, [triangle]);
+        output.Position = 0;
+        var imported = await MeshFileService.ImportAsync(output, "export.ply");
+
+        var item = Assert.Single(imported);
+        Assert.Equal(new Vector3(5, 0, 0), item.Mesh.Vertices[0]);
+        Assert.Equal(new Vector3(6, 0, 0), item.Mesh.Vertices[1]);
+        Assert.Equal(new Vector3(5, 1, 0), item.Mesh.Vertices[2]);
+    }
+
     private static SceneObject CreateTriangle()
     {
         var mesh = new MeshData("Triangle",
