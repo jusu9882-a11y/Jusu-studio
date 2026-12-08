@@ -40,11 +40,12 @@
         <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
           <Button Content="New Save" Click="SaveProject_Click" />
           <Button Content="Open" Click="OpenProject_Click" />
-          <Button Content="Import OBJ/STL/PLY/GLB" Click="ImportMesh_Click" />
+          <Button Content="Import OBJ/STL/PLY/GLB/3MF" Click="ImportMesh_Click" />
           <Button Content="Export OBJ" Click="ExportObj_Click" />
           <Button Content="Export STL" Click="ExportStl_Click" />
           <Button Content="Export GLB" Click="ExportGlb_Click" />
           <Button Content="Export PLY" Click="ExportPly_Click" />
+          <Button Content="Export 3MF" Click="ExportThreeMf_Click" />
           <Button Content="Slice &amp; Export G-code" Click="SliceGCode_Click" />
           <Button Content="Preview Slice" Click="PreviewSlice_Click" />
           <Button Content="Undo" Click="Undo_Click" />
