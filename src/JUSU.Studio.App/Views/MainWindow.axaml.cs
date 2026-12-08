@@ -1077,7 +1077,7 @@ public partial class MainWindow : Window
                 await using var stream = await files[0].OpenReadAsync();
                 await Viewport.LoadProjectAsync(stream);
             }
-            catch (Exception) when (files[0].Path.IsFile && File.Exists(files[0].Path.LocalPath + ".bak"))
+            catch (Exception ex) when (ex is not OperationCanceledException && files[0].Path.IsFile && File.Exists(files[0].Path.LocalPath + ".bak"))
             {
                 await using var backup = new FileStream(
                     files[0].Path.LocalPath + ".bak", FileMode.Open, FileAccess.Read, FileShare.Read);
