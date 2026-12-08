@@ -5,8 +5,8 @@
     <RootNamespace>JUSU.Studio.Android</RootNamespace>
     <ApplicationTitle>JUSU Studio</ApplicationTitle>
     <ApplicationId>dev.jusu.studio</ApplicationId>
-    <ApplicationVersion>1</ApplicationVersion>
-    <ApplicationDisplayVersion>0.1.0-preview</ApplicationDisplayVersion>
+    <ApplicationVersion>2</ApplicationVersion>
+    <ApplicationDisplayVersion>0.1.1-preview</ApplicationDisplayVersion>
     <SupportedOSPlatformVersion>23.0</SupportedOSPlatformVersion>
     <AndroidTargetSdkVersion>34</AndroidTargetSdkVersion>
     <AndroidPackageFormat>apk</AndroidPackageFormat>
