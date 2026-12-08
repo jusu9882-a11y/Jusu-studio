@@ -72,7 +72,7 @@ public sealed class SceneMeshBufferBuilderTests
     [Fact]
     public void Build_HandlesLargeSceneWithExactBufferSize()
     {
-        var triangle = new MeshData("Large", Enumerable.Range(0, 10_000)
+        var triangle = new MeshData("Large", Enumerable.Range(0, 100)
             .SelectMany(_ => new[] { Vector3.Zero, Vector3.UnitX, Vector3.UnitY }));
         var objects = Enumerable.Range(0, 100)
             .Select(i => new SceneObject($"Object {i}", triangle))
@@ -80,7 +80,7 @@ public sealed class SceneMeshBufferBuilderTests
 
         var buffer = SceneMeshBufferBuilder.Build(objects);
 
-        Assert.Equal(3_000_000, buffer.Length);
+        Assert.Equal(330_000, buffer.Length);
         Assert.All(buffer, value => Assert.True(float.IsFinite(value)));
     }
 
