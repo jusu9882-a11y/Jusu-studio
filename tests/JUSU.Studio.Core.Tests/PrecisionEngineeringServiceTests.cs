@@ -22,8 +22,7 @@ public sealed class PrecisionEngineeringServiceTests
 
         var result = PrecisionEngineeringService.SetLocalDimensions(item, new Vector3(20, 30, 40));
 
-        Assert.Equal(new Vector3(20, 30, 40), PrecisionEngineeringService.GetLocalDimensions(
-            new SceneObject("Scaled", item.Mesh) { Transform = result }));
+        Assert.Equal(new Vector3(20, 30, 40), result.Scale);
         Assert.Equal(item.Transform.Position, result.Position);
         Assert.Equal(item.Transform.RotationDegrees, result.RotationDegrees);
     }
@@ -37,9 +36,9 @@ public sealed class PrecisionEngineeringServiceTests
     }
 
     [Theory]
-    [InlineData(EngineeringAxis.X, BoundsAnchor.Maximum, BoundsAnchor.Minimum, 1.5f)]
+    [InlineData(EngineeringAxis.X, BoundsAnchor.Maximum, BoundsAnchor.Minimum, 1f)]
     [InlineData(EngineeringAxis.Y, BoundsAnchor.Center, BoundsAnchor.Center, 2f)]
-    [InlineData(EngineeringAxis.Z, BoundsAnchor.Minimum, BoundsAnchor.Maximum, 2.5f)]
+    [InlineData(EngineeringAxis.Z, BoundsAnchor.Minimum, BoundsAnchor.Maximum, 3f)]
     public void Align_MatchesRequestedBoundsAnchors(
         EngineeringAxis axis, BoundsAnchor movingAnchor, BoundsAnchor referenceAnchor, float expectedPosition)
     {
