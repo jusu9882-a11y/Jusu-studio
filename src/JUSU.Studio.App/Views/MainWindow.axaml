@@ -51,7 +51,7 @@
           <Button Content="Duplicate" Click="Duplicate_Click" />
           <Button Content="Delete" Click="Delete_Click" />
           <Button Content="Repair Mesh" Click="RepairMesh_Click" />
-          <Button Content="Inspect Edges" Click="InspectTopology_Click" />
+          <Button Content="Validate Mesh" Click="InspectTopology_Click" />
           <Button Content="＋ Cube" Click="AddCube_Click" />
           <Button Content="Sphere" Click="AddSphere_Click" />
           <Button Content="Cylinder" Click="AddCylinder_Click" />
