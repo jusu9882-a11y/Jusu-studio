@@ -16,7 +16,7 @@ Active development on a modular .NET 8+ and Avalonia architecture. Implemented f
 - Scene objects with stable IDs, parent-child hierarchy, parent-relative transforms, and world-transform resolution.
 - Expandable/collapsible hierarchy tree, parent/unparent controls, inherited visibility and locking.
 - Undo/redo snapshots that preserve scene IDs, parent links, groups, and work planes.
-- Native `.jusu` project format v5, with backward reading support for v1–v4.
+- Native `.jusu` project format v6, with backward reading support for v1–v5.
 - Parent-aware bounding dimensions, point-to-point distance, triangle surface area, and validated closed-solid volume measurements with linear, squared, and cubed unit conversion; slicing and OBJ/STL/GLB geometry export.
 - Analytical Euler-Bernoulli cantilever beam preflight for a rectangular fixed-free beam with tip load, reporting bending stress, tip deflection, support reaction, and factor of safety; this is a 1D idealisation, not 3D FEA or design certification.
 - Construction work planes, coordinate spaces, grid snapping, structured mesh preflight (finite/degenerate triangles, duplicate faces, boundary/non-manifold edges, and local winding consistency), repair, and G-code validation.
@@ -27,6 +27,7 @@ Active development on a modular .NET 8+ and Avalonia architecture. Implemented f
 - Uniform Laplacian mesh smoothing with configurable iteration count and strength, optional boundary pinning, non-manifold input rejection, and collapsed-triangle protection; edits are undoable and respect inherited object locking.
 - Per-object editable surface materials with normalized RGB base color, metallic and roughness controls; OpenGL viewport shading uses per-face normals and a simple real-time diffuse/specular lighting model, with selection highlighting.
 - Native `.jusu` project format v6 persists object materials and remains backward-compatible with project versions v1–v5.
+- FDM slicer supports configurable solid bottom/top skin layers (0–20 each), alternating solid-fill direction, line/grid sparse infill, layer preview, filament/time estimates, and G-code export. Solid skins are generated even when sparse infill is disabled.
 - CAD mesh editing controls in the object inspector; operations are undoable and respect inherited object locking.
 - Precision engineering tools in the inspector: set explicit positive local dimensions, align the active object to a second selected root-level reference by minimum/center/maximum bounds anchors on X/Y/Z, and snap the selected object's position to a configurable grid. These edits are undoable and respect inherited object locking.
 
