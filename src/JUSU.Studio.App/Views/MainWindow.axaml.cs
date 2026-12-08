@@ -129,6 +129,9 @@ public partial class MainWindow : Window
             vm.MeasurementDimensions = "—";
             vm.MeasurementCenter = "—";
             vm.MeasurementDiagonal = "—";
+            vm.MeasurementSurfaceArea = "—";
+            vm.MeasurementEnclosedVolume = "—";
+            vm.MeasurementSolidStatus = "—";
             vm.MeasurementVertexCount = "—";
             return;
         }
@@ -136,6 +139,7 @@ public partial class MainWindow : Window
         try
         {
             var measurement = MeasurementService.Measure(objects, objects[selectedIndex].Id);
+            var physical = MeasurementService.MeasurePhysicalProperties(objects, objects[selectedIndex].Id);
             if (!Enum.TryParse<MeasurementUnit>(vm.SelectedMeasurementUnit, out var unit))
                 unit = MeasurementUnit.Millimeter;
 
@@ -145,6 +149,14 @@ public partial class MainWindow : Window
             vm.MeasurementDimensions = $"{Convert(dimensions.X):0.###} × {Convert(dimensions.Y):0.###} × {Convert(dimensions.Z):0.###} {UnitSuffix(unit)}";
             vm.MeasurementCenter = $"{Convert(center.X):0.###}, {Convert(center.Y):0.###}, {Convert(center.Z):0.###} {UnitSuffix(unit)}";
             vm.MeasurementDiagonal = $"{Convert(measurement.BoundingBoxDiagonal):0.###} {UnitSuffix(unit)}";
+            var area = MeasurementService.ConvertArea(physical.SurfaceArea, Viewport.SceneUnit, unit);
+            vm.MeasurementSurfaceArea = $"{area:0.###} {UnitSuffix(unit)}²";
+            vm.MeasurementEnclosedVolume = physical.EnclosedVolume is { } volume
+                ? $"{MeasurementService.ConvertVolume(volume, Viewport.SceneUnit, unit):0.###} {UnitSuffix(unit)}³"
+                : "Unavailable — mesh is not a validated closed solid";
+            vm.MeasurementSolidStatus = physical.IsClosedSolid
+                ? "Closed solid checks passed (not a self-intersection proof)"
+                : "Open or invalid mesh — volume withheld";
             vm.MeasurementVertexCount = measurement.VertexCount.ToString("N0", CultureInfo.InvariantCulture);
         }
         catch (Exception ex) when (ex is InvalidDataException or ArgumentOutOfRangeException)
@@ -152,6 +164,9 @@ public partial class MainWindow : Window
             vm.MeasurementDimensions = "Unavailable";
             vm.MeasurementCenter = "Unavailable";
             vm.MeasurementDiagonal = "Unavailable";
+            vm.MeasurementSurfaceArea = "Unavailable";
+            vm.MeasurementEnclosedVolume = "Unavailable";
+            vm.MeasurementSolidStatus = "Unavailable";
             vm.MeasurementVertexCount = "Unavailable";
             vm.ProjectStatus = $"Measurement unavailable: {ex.Message}";
         }
