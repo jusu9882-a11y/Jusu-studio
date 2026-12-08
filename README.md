@@ -18,6 +18,7 @@ Active development on a modular .NET 8+ and Avalonia architecture. Implemented f
 - Undo/redo snapshots that preserve scene IDs, parent links, groups, and work planes.
 - Native `.jusu` project format v5, with backward reading support for v1–v4.
 - Parent-aware bounding dimensions, point-to-point distance, triangle surface area, and validated closed-solid volume measurements with linear, squared, and cubed unit conversion; slicing and OBJ/STL/GLB geometry export.
+- Analytical Euler-Bernoulli cantilever beam preflight for a rectangular fixed-free beam with tip load, reporting bending stress, tip deflection, support reaction, and factor of safety; this is a 1D idealisation, not 3D FEA or design certification.
 - Construction work planes, coordinate spaces, grid snapping, structured mesh preflight (finite/degenerate triangles, duplicate faces, boundary/non-manifold edges, and local winding consistency), repair, and G-code validation.
 - Triangle-face extrusion for consistently oriented coplanar face selections, including side-wall generation.
 - Triangle-face inset with inner caps and border geometry.
