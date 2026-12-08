@@ -121,13 +121,16 @@
                   </Grid>
                   <Separator Margin="0,6" />
                   <TextBlock Text="TRANSFORM INSPECTOR" Foreground="#AAB3C5" FontSize="11" FontWeight="Bold" />
-                  <TextBlock Text="Position · X / Y / Z" Foreground="#929DB2" FontSize="10" />
+                  <TextBlock Text="Transform coordinates" Foreground="#929DB2" FontSize="10" />
+                  <ComboBox ItemsSource="{Binding TransformSpaces}" SelectedItem="{Binding SelectedTransformSpace, Mode=TwoWay}" x:Name="InspectorTransformSpaceSelector" SelectionChanged="InspectorTransformSpace_SelectionChanged" />
+                  <TextBlock Text="Position components use the selected world or object-local axes. Rotation remains Euler angles; scale remains object-relative." Foreground="#7E899D" FontSize="10" TextWrapping="Wrap" />
+                  <TextBlock Text="Position · X / Y / Z (selected axes)" Foreground="#929DB2" FontSize="10" />
                   <Grid ColumnDefinitions="*,*,*" ColumnSpacing="5">
                     <TextBox Text="{Binding PositionX, Mode=TwoWay}" Watermark="X" />
                     <TextBox Grid.Column="1" Text="{Binding PositionY, Mode=TwoWay}" Watermark="Y" />
                     <TextBox Grid.Column="2" Text="{Binding PositionZ, Mode=TwoWay}" Watermark="Z" />
                   </Grid>
-                  <TextBlock Text="Rotation · degrees" Foreground="#929DB2" FontSize="10" />
+                  <TextBlock Text="Rotation · Euler degrees (object orientation)" Foreground="#929DB2" FontSize="10" />
                   <Grid ColumnDefinitions="*,*,*" ColumnSpacing="5">
                     <TextBox Text="{Binding RotationX, Mode=TwoWay}" Watermark="X°" />
                     <TextBox Grid.Column="1" Text="{Binding RotationY, Mode=TwoWay}" Watermark="Y°" />
