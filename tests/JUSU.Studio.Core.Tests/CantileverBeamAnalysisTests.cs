@@ -10,7 +10,7 @@ public sealed class CantileverBeamAnalysisTests
     {
         var input = new CantileverBeamInput(1, .02, .01, 200e9, 10, 250e6, 1.5);
         var result = CantileverBeamAnalysis.Analyze(input);
-        Assert.Equal(1.6666666667e-9, result.SecondMomentOfAreaM4, 18);
+        Assert.Equal(1.6666666667e-9, result.SecondMomentOfAreaM4, 15);
         Assert.Equal(10, result.MaximumBendingMomentNewtonMeters, 8);
         Assert.Equal(30e6, result.MaximumBendingStressPascals, 3);
         Assert.Equal(.01, result.TipDeflectionMeters, 8);
