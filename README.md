@@ -76,3 +76,8 @@ License to be determined by the project owner.
 ### Professional workspace navigation
 
 The desktop shell provides focused Build, Scene and Print workspaces. Each workspace filters the shared horizontal, scrollable action bar to the relevant project/file, modelling/scene, or slicing/export commands. The active workspace is highlighted in navigation and has a contextual description. This is a workspace-level command filter; the scene hierarchy and inspector remain available alongside the viewport.
+
+
+### Project reliability and recovery
+
+Local `.jusu` saves are written to a temporary file in the destination directory, flushed to disk, and then atomically replace the destination. Before replacing an existing project, the previous file is retained as `.jusu.bak`. If opening a local project fails validation or parsing, the application attempts to open that backup and reports when recovery succeeds. A failed or cancelled write leaves the original project untouched. Non-local storage-provider locations retain the provider's normal write behavior and do not receive this local-file backup guarantee.
