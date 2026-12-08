@@ -466,7 +466,7 @@ public sealed class GlViewportControl : OpenGlControlBase
         {
             fixed (float* data = GridVertices)
                 _gl.BufferData(BufferTargetARB.ArrayBuffer,
-                    (nuint)(GridVertices.Length * sizeof(float)), data, BufferUsageARB.StaticDraw);
+                    (nuint)(GridVertices.Length * sizeof(float)), data, BufferUsageARB.DynamicDraw);
         }
 
         const uint stride = 6 * sizeof(float);
