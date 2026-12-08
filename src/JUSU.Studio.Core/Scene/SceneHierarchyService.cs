@@ -74,6 +74,45 @@ public static class SceneHierarchyService
     public static Vector3 GetWorldPosition(IReadOnlyList<SceneObject> objects, Guid objectId) =>
         Vector3.Transform(Vector3.Zero, GetWorldMatrix(objects, objectId));
 
+    public static SceneTransform GetWorldTransform(IReadOnlyList<SceneObject> objects, Guid objectId) =>
+        DecomposeTransform(GetWorldMatrix(objects, objectId));
+
+    public static void SetWorldTransform(IReadOnlyList<SceneObject> objects, Guid objectId, SceneTransform worldTransform)
+    {
+        ArgumentNullException.ThrowIfNull(worldTransform);
+        Validate(objects);
+        var item = objects.FirstOrDefault(candidate => candidate.Id == objectId)
+            ?? throw new KeyNotFoundException($"Scene object '{objectId}' was not found.");
+        if (item.ParentId is not { } parentId)
+        {
+            item.Transform = worldTransform;
+            return;
+        }
+        var parentWorld = GetWorldMatrix(objects, parentId);
+        if (!Matrix4x4.Invert(parentWorld, out var inverseParent))
+            throw new InvalidOperationException("The parent has a singular world transform.");
+        item.Transform = DecomposeTransform(worldTransform.ToMatrix() * inverseParent);
+    }
+
+    private static SceneTransform DecomposeTransform(Matrix4x4 matrix)
+    {
+        if (!Matrix4x4.Decompose(matrix, out var scale, out var rotation, out var translation) ||
+            !IsFinite(scale) || !IsFinite(translation) ||
+            !float.IsFinite(rotation.X) || !float.IsFinite(rotation.Y) ||
+            !float.IsFinite(rotation.Z) || !float.IsFinite(rotation.W) ||
+            scale.X <= 0 || scale.Y <= 0 || scale.Z <= 0)
+            throw new InvalidOperationException("The world transform cannot be represented by position, rotation and positive scale.");
+        var result = new SceneTransform
+        {
+            Position = translation,
+            RotationDegrees = ToEulerDegrees(Quaternion.Normalize(rotation)),
+            Scale = scale
+        };
+        if (!NearlyEqual(matrix, result.ToMatrix()))
+            throw new InvalidOperationException("The parent transform introduces shear that this scene transform cannot represent.");
+        return result;
+    }
+
     /// <summary>Changes an object's parent, preserving its world pose when representable.</summary>
     public static void SetParent(
         IReadOnlyList<SceneObject> objects,
