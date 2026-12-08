@@ -22,6 +22,7 @@ public sealed class SceneObject
     public bool IsHidden { get; set; }
     public bool IsLocked { get; set; }
     public MeshData Mesh { get; set; }
+    public SceneMaterial Material { get; set; } = SceneMaterial.Default;
     /// <summary>Transform relative to ParentId, or relative to world when ParentId is null.</summary>
     public SceneTransform Transform { get; set; } = new();
 }
