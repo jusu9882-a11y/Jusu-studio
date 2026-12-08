@@ -194,6 +194,7 @@ public sealed class MainView : UserControl
     {
         _selected = item;
         _preview.Mesh = item.Mesh;
+        _preview.Offset = item.Transform.Position;
         _preview.InvalidateVisual();
         _selectedName.Text = item.Name;
         _status.Text = $"Selected {item.Name} · {item.Mesh.Vertices.Count / 3} triangles";
