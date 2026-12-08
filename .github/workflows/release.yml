@@ -2,6 +2,8 @@ name: Package JUSU Studio
 
 on:
   push:
+    branches:
+      - feature/scene-grouping
     tags:
       - "v*"
   workflow_dispatch:
