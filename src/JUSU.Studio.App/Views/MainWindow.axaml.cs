@@ -630,6 +630,8 @@ public partial class MainWindow : Window
         {
             if (vm.SelectedTransformSpace == "Local")
                 position = CoordinateSystemService.LocalDirectionToWorld(position, Viewport.SelectedTransform!);
+            else if (vm.SelectedTransformSpace == "Work Plane" && Viewport.ActiveWorkPlane is { } workPlane)
+                position = CoordinateFrameService.LocalPointToWorld(position, CoordinateFrameService.FromWorkPlane(workPlane));
             var applied = Viewport.ApplySelectedGroupTransform(new SceneTransform
             {
                 Position = position,
