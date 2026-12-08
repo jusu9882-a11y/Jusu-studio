@@ -51,6 +51,26 @@ public static class SceneHierarchyService
         return ResolveWorldMatrix(item, byId);
     }
 
+    public static IReadOnlyDictionary<Guid, Matrix4x4> GetWorldMatrices(IReadOnlyList<SceneObject> objects)
+    {
+        ArgumentNullException.ThrowIfNull(objects);
+        Validate(objects);
+        var byId = objects.ToDictionary(item => item.Id);
+        var resolved = new Dictionary<Guid, Matrix4x4>();
+        foreach (var item in objects) Resolve(item);
+        return resolved;
+
+        Matrix4x4 Resolve(SceneObject item)
+        {
+            if (resolved.TryGetValue(item.Id, out var matrix)) return matrix;
+            matrix = item.ParentId is { } parentId
+                ? item.Transform.ToMatrix() * Resolve(byId[parentId])
+                : item.Transform.ToMatrix();
+            resolved.Add(item.Id, matrix);
+            return matrix;
+        }
+    }
+
     public static Vector3 GetWorldPosition(IReadOnlyList<SceneObject> objects, Guid objectId) =>
         Vector3.Transform(Vector3.Zero, GetWorldMatrix(objects, objectId));
 
