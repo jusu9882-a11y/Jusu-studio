@@ -27,7 +27,7 @@ Active development on a modular .NET 8+ and Avalonia architecture. Implemented f
 - Uniform Laplacian mesh smoothing with configurable iteration count and strength, optional boundary pinning, non-manifold input rejection, and collapsed-triangle protection; edits are undoable and respect inherited object locking.
 - Per-object editable surface materials with normalized RGB base color, metallic and roughness controls; OpenGL viewport shading uses per-face normals and a simple real-time diffuse/specular lighting model, with selection highlighting.
 - Native `.jusu` project format v6 persists object materials and remains backward-compatible with project versions v1–v5.
-- FDM slicer supports configurable solid bottom/top skin layers (0–20 each), alternating solid-fill direction, line/grid sparse infill, layer preview, filament/time estimates, and G-code export. Solid skins are generated even when sparse infill is disabled.
+- FDM slicer supports configurable solid bottom/top skin layers (0–20 each), alternating solid-fill direction, line/grid sparse infill, layer preview with separate solid-skin highlighting, filament/time estimates, and G-code export. Solid skins are generated even when sparse infill is disabled.
 - CAD mesh editing controls in the object inspector; operations are undoable and respect inherited object locking.
 - Precision engineering tools in the inspector: set explicit positive local dimensions, align the active object to a second selected root-level reference by minimum/center/maximum bounds anchors on X/Y/Z, and snap the selected object's position to a configurable grid. These edits are undoable and respect inherited object locking.
 
