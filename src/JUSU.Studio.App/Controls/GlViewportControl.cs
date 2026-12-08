@@ -1226,13 +1226,16 @@ public sealed class GlViewportControl : OpenGlControlBase
 
         SaveUndoState();
         var sourceItems = targets.Select(index => _sceneObjects[index]).ToArray();
+        var copiedSourceIds = sourceItems.Select(source => source.Id).ToHashSet();
         var duplicateBySource = sourceItems.ToDictionary(source => source.Id, source =>
             new SceneObject(CreateUniqueCopyName(source.Name), source.Mesh)
             {
                 GroupName = source.GroupName is { } groupName ? groupCopies[groupName] : null,
                 IsHidden = source.IsHidden,
                 IsLocked = false,
-                Transform = source.Transform with { Position = source.Transform.Position + new Vector3(0.5f, 0, 0) }
+                Transform = source.ParentId is { } parentId && copiedSourceIds.Contains(parentId)
+                    ? source.Transform
+                    : source.Transform with { Position = source.Transform.Position + new Vector3(0.5f, 0, 0) }
             });
         foreach (var source in sourceItems)
         {
@@ -1266,21 +1269,27 @@ public sealed class GlViewportControl : OpenGlControlBase
             throw new InvalidOperationException("Duplicating this group would exceed the 1,000-object scene limit.");
 
         var duplicateGroupName = CreateUniqueGroupCopyName(groupName);
+        var sourceItems = members.Select(pair => pair.item).ToArray();
+        var copiedSourceIds = sourceItems.Select(source => source.Id).ToHashSet();
         SaveUndoState();
-        var duplicates = new List<SceneObject>(members.Length);
-        foreach (var (source, _) in members)
-        {
-            duplicates.Add(new SceneObject(CreateUniqueCopyName(source.Name), source.Mesh)
+        var duplicateBySource = sourceItems.ToDictionary(source => source.Id, source =>
+            new SceneObject(CreateUniqueCopyName(source.Name), source.Mesh)
             {
                 GroupName = duplicateGroupName,
                 IsHidden = source.IsHidden,
                 IsLocked = false,
-                Transform = source.Transform with
-                {
-                    Position = source.Transform.Position + new Vector3(0.5f, 0, 0)
-                }
+                Transform = source.ParentId is { } parentId && copiedSourceIds.Contains(parentId)
+                    ? source.Transform
+                    : source.Transform with { Position = source.Transform.Position + new Vector3(0.5f, 0, 0) }
             });
+        foreach (var source in sourceItems)
+        {
+            var duplicate = duplicateBySource[source.Id];
+            duplicate.ParentId = source.ParentId is { } parentId && duplicateBySource.TryGetValue(parentId, out var copiedParent)
+                ? copiedParent.Id
+                : source.ParentId;
         }
+        var duplicates = sourceItems.Select(source => duplicateBySource[source.Id]).ToList();
 
         var firstDuplicateIndex = _sceneObjects.Count;
         _sceneObjects.AddRange(duplicates);
