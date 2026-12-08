@@ -105,9 +105,9 @@ public sealed class SlicerSafetyTests
         var result = SlicerEngine.Slice([item], profile);
 
         Assert.True(result.Layers.Count >= 3);
-        Assert.Contains(result.Layers[0].Paths, path => path.IsInfill);
+        Assert.Contains(result.Layers[0].Paths, path => path.IsSolidSkin);
         Assert.DoesNotContain(result.Layers[1].Paths, path => path.IsInfill);
-        Assert.Contains(result.Layers[^1].Paths, path => path.IsInfill);
+        Assert.Contains(result.Layers[^1].Paths, path => path.IsSolidSkin);
         Assert.True(result.FilamentLengthMm > 0);
     }
 
