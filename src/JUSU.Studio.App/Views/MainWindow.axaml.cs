@@ -1071,12 +1071,26 @@ public partial class MainWindow : Window
                 FileTypeFilter = [JusuProjectFileType]
             });
             if (files.Count == 0) return;
-            await using var stream = await files[0].OpenReadAsync();
-            await Viewport.LoadProjectAsync(stream);
+            var recoveredFromBackup = false;
+            try
+            {
+                await using var stream = await files[0].OpenReadAsync();
+                await Viewport.LoadProjectAsync(stream);
+            }
+            catch (Exception) when (files[0].Path.IsFile && File.Exists(files[0].Path.LocalPath + ".bak"))
+            {
+                await using var backup = new FileStream(
+                    files[0].Path.LocalPath + ".bak", FileMode.Open, FileAccess.Read, FileShare.Read);
+                await Viewport.LoadProjectAsync(backup);
+                recoveredFromBackup = true;
+            }
             if (DataContext is MainWindowViewModel loadedVm)
                 loadedVm.SelectedSceneUnit = Viewport.SceneUnit.ToString();
             RefreshObjectSelector();
-            if (DataContext is MainWindowViewModel vm) vm.ProjectStatus = $"Opened: {files[0].Name}";
+            if (DataContext is MainWindowViewModel vm)
+                vm.ProjectStatus = recoveredFromBackup
+                    ? $"Recovered previous version from backup: {files[0].Name}.bak"
+                    : $"Opened: {files[0].Name}";
         }
         catch (Exception ex)
         {
