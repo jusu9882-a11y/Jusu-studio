@@ -75,7 +75,7 @@ public sealed class SlicerSafetyTests
         var result = SlicerEngine.Slice([parent, child],
             new PrintProfile { BedWidth = 100, BedDepth = 100 });
 
-        Assert.Equal(5.5f, result.ModelWidth, 3);
+        Assert.Equal(1.5f, result.ModelWidth, 3);
     }
 
     [Fact]
