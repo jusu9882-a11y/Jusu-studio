@@ -55,6 +55,9 @@ public sealed class PrinterJobController
 
     public async Task DisconnectAsync(CancellationToken cancellationToken = default)
     {
+        // Fail immediately during streaming instead of waiting behind the job's operation lock.
+        if (_state == PrinterConnectionState.Printing)
+            throw new InvalidOperationException("Cannot disconnect while a print job is streaming.");
         await _operationGate.WaitAsync(cancellationToken);
         try
         {
