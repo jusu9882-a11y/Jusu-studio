@@ -10,7 +10,7 @@ public sealed record SceneProjectData(IReadOnlyList<SceneObject> Objects, Measur
 
 public static class SceneProjectSerializer
 {
-    private const int CurrentFormatVersion = 5;
+    private const int CurrentFormatVersion = 6;
     private const int MaximumWorkPlanes = 64;
     private const int MaximumObjects = 1000;
     private const int MaximumVertexCountPerObject = 2_000_000;
@@ -69,6 +69,9 @@ public static class SceneProjectSerializer
                 GroupName = item.GroupName,
                 IsHidden = item.IsHidden,
                 IsLocked = item.IsLocked,
+                MaterialColor = ToArray(item.Material.BaseColor),
+                MaterialMetallic = item.Material.Metallic,
+                MaterialRoughness = item.Material.Roughness,
                 MeshName = item.Mesh.Name,
                 Vertices = item.Mesh.Vertices.SelectMany(vertex =>
                     new[] { vertex.X, vertex.Y, vertex.Z }).ToArray(),
@@ -94,7 +97,7 @@ public static class SceneProjectSerializer
             source, JsonOptions, cancellationToken)
             ?? throw new InvalidDataException("The project file is empty or invalid.");
 
-        if (document.FormatVersion is not (1 or 2 or 3 or 4 or CurrentFormatVersion))
+        if (document.FormatVersion is not (1 or 2 or 3 or 4 or 5 or CurrentFormatVersion))
             throw new InvalidDataException($"Unsupported JUSU project format version: {document.FormatVersion}.");
         if (document.Objects is null || document.Objects.Count > MaximumObjects)
             throw new InvalidDataException("The project contains an invalid number of scene objects.");
@@ -137,6 +140,7 @@ public static class SceneProjectSerializer
                 GroupName = string.IsNullOrWhiteSpace(item.GroupName) ? null : item.GroupName,
                 IsHidden = item.IsHidden,
                 IsLocked = item.IsLocked,
+                Material = ReadMaterial(item, document.FormatVersion),
                 Transform = new SceneTransform
                 {
                     Position = position,
@@ -169,6 +173,20 @@ public static class SceneProjectSerializer
         catch (ArgumentException ex) { throw new InvalidDataException(ex.Message, ex); }
         return new SceneProjectData(result, sceneUnit, workPlanes,
             document.FormatVersion < 4 ? null : document.ActiveWorkPlaneId);
+    }
+
+    private static SceneMaterial ReadMaterial(ProjectObject item, int formatVersion)
+    {
+        if (formatVersion < 6) return SceneMaterial.Default;
+        try
+        {
+            var color = FromArray(item.MaterialColor, "material color");
+            return new SceneMaterial(color, item.MaterialMetallic, item.MaterialRoughness);
+        }
+        catch (ArgumentException ex)
+        {
+            throw new InvalidDataException($"The project contains an invalid material: {ex.Message}", ex);
+        }
     }
 
     public static void ValidateWorkPlanes(IReadOnlyList<ConstructionWorkPlane> workPlanes, string? activeWorkPlaneId)
@@ -253,6 +271,9 @@ public static class SceneProjectSerializer
         public string? GroupName { get; set; }
         public bool IsHidden { get; set; }
         public bool IsLocked { get; set; }
+        public float[]? MaterialColor { get; set; }
+        public float MaterialMetallic { get; set; }
+        public float MaterialRoughness { get; set; } = 0.65f;
         public float[]? Vertices { get; set; }
         public float[]? Position { get; set; }
         public float[]? RotationDegrees { get; set; }
