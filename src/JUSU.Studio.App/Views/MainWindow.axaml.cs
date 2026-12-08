@@ -1051,6 +1051,16 @@ public partial class MainWindow : Window
     private void BooleanIntersect_Click(object? sender, RoutedEventArgs e) =>
         RunCadEdit(() => Viewport.ApplyBooleanToSelection("Intersect"));
 
+    private void SmoothMesh_Click(object? sender, RoutedEventArgs e)
+    {
+        RunCadEdit(() =>
+        {
+            var iterations = int.Parse(CadSmoothIterationsInput.Text ?? string.Empty, NumberStyles.Integer, CultureInfo.InvariantCulture);
+            var strength = ParseFiniteFloat(CadSmoothStrengthInput.Text, "Smoothing strength");
+            return Viewport.SmoothSelectedMesh(iterations, strength, CadSmoothPreserveBoundaryCheckBox.IsChecked == true);
+        });
+    }
+
     private void MoveVertices_Click(object? sender, RoutedEventArgs e)
     {
         RunCadEdit(() => Viewport.MoveSelectedVertices(ParseIndices(CadVertexIndicesInput.Text),
