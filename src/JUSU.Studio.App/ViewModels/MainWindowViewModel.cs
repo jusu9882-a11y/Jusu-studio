@@ -58,6 +58,14 @@ public partial class MainWindowViewModel : ObservableObject
     [ObservableProperty] private string measurementSurfaceArea = "—";
     [ObservableProperty] private string measurementEnclosedVolume = "—";
     [ObservableProperty] private string measurementSolidStatus = "—";
+    [ObservableProperty] private string beamLengthMeters = "1";
+    [ObservableProperty] private string beamWidthMeters = "0.02";
+    [ObservableProperty] private string beamHeightMeters = "0.01";
+    [ObservableProperty] private string beamYoungsModulusPascals = "200000000000";
+    [ObservableProperty] private string beamTipLoadNewtons = "100";
+    [ObservableProperty] private string beamYieldStrengthPascals = "250000000";
+    [ObservableProperty] private string beamSafetyFactorTarget = "1.5";
+    [ObservableProperty] private string beamAnalysisResult = "Enter SI values and run the cantilever analysis.";
     [ObservableProperty] private string measurementVertexCount = "—";
     [ObservableProperty] private string pointToPointDistance = "No points selected";
     [ObservableProperty] private string pointMeasurementStatus = "Start measuring, then click two mesh vertices.";
