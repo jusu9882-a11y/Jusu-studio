@@ -61,6 +61,7 @@ public partial class MainWindow : Window
                 vm.ProjectStatus = $"Selection placed at {point.X:0.###}, {point.Y:0.###}, {point.Z:0.###} {UnitSuffix(Viewport.SceneUnit)}.";
         };
         RefreshObjectSelector();
+        ApplyWorkspace("Build");
     }
 
     private void RefreshObjectSelector()
@@ -1323,6 +1324,28 @@ public partial class MainWindow : Window
     private void Workspace_Click(object? sender, RoutedEventArgs e)
     {
         if (sender is Button { CommandParameter: string workspace } && DataContext is MainWindowViewModel viewModel)
+        {
             viewModel.ActiveWorkspace = workspace;
+            ApplyWorkspace(workspace);
+        }
+    }
+
+    private void ApplyWorkspace(string workspace)
+    {
+        foreach (var control in ToolbarActions.Children)
+            if (control is Control item)
+                item.IsVisible = string.Equals(item.Tag?.ToString(), workspace, StringComparison.Ordinal);
+
+        WorkspaceDescription.Text = workspace switch
+        {
+            "Build" => "Project setup, file exchange and scene preparation.",
+            "Scene" => "Model, transform, inspect and organize your geometry.",
+            "Print" => "Configure slicing, preview toolpaths and export G-code.",
+            _ => "Choose a workspace to focus the available tools."
+        };
+
+        BuildWorkspaceButton.Opacity = workspace == "Build" ? 1.0 : 0.68;
+        SceneWorkspaceButton.Opacity = workspace == "Scene" ? 1.0 : 0.68;
+        PrintWorkspaceButton.Opacity = workspace == "Print" ? 1.0 : 0.68;
     }
 }
