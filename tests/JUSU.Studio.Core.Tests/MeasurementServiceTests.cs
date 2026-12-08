@@ -50,6 +50,25 @@ public sealed class MeasurementServiceTests
     }
 
     [Fact]
+    public void Measure_UsesParentComposedWorldTransform()
+    {
+        var parent = new SceneObject("Parent", new MeshData("Parent", [Vector3.Zero, Vector3.UnitX, Vector3.UnitY]))
+        {
+            Transform = new SceneTransform { Position = new Vector3(10, 0, 0) }
+        };
+        var child = new SceneObject("Child", new MeshData("Child", [Vector3.Zero, Vector3.UnitX, Vector3.UnitY]))
+        {
+            ParentId = parent.Id,
+            Transform = new SceneTransform { Position = new Vector3(2, 0, 0) }
+        };
+
+        var result = MeasurementService.Measure([parent, child], child.Id);
+
+        Assert.Equal(new Vector3(12, 0, 0), result.Minimum);
+        Assert.Equal(new Vector3(13, 1, 0), result.Maximum);
+    }
+
+    [Fact]
     public void Distance_ReturnsEuclideanDistance()
     {
         Assert.Equal(5f, MeasurementService.Distance(Vector3.Zero, new Vector3(3, 4, 0)));
