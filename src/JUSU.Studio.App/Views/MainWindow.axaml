@@ -187,6 +187,20 @@
                   <Button Content="Apply Transform to Object" Click="ApplyTransform_Click" />
                   <Button Content="Apply Transform to Group" Click="ApplyGroupTransform_Click" />
                   <Separator Margin="0,6" />
+                  <TextBlock Text="MATERIAL &amp; SURFACE" Foreground="#AAB3C5" FontSize="11" FontWeight="Bold" />
+                  <TextBlock Text="Base color uses normalized linear RGB values (0–1)." Foreground="#929DB2" FontSize="10" />
+                  <Grid ColumnDefinitions="*,*,*" ColumnSpacing="5">
+                    <TextBox Text="{Binding MaterialRed, Mode=TwoWay}" Watermark="Red" />
+                    <TextBox Grid.Column="1" Text="{Binding MaterialGreen, Mode=TwoWay}" Watermark="Green" />
+                    <TextBox Grid.Column="2" Text="{Binding MaterialBlue, Mode=TwoWay}" Watermark="Blue" />
+                  </Grid>
+                  <Grid ColumnDefinitions="*,*" ColumnSpacing="5">
+                    <TextBox Text="{Binding MaterialMetallic, Mode=TwoWay}" Watermark="Metallic (0–1)" />
+                    <TextBox Grid.Column="1" Text="{Binding MaterialRoughness, Mode=TwoWay}" Watermark="Roughness (0.04–1)" />
+                  </Grid>
+                  <Button x:Name="ApplyMaterialButton" Content="Apply Material to Selected Object" />
+
+                  <Separator Margin="0,6" />
                   <TextBlock Text="PRECISION DIMENSIONS" Foreground="#AAB3C5" FontSize="11" FontWeight="Bold" />
                   <TextBlock Text="Set exact local bounding dimensions for the active object" Foreground="#929DB2" FontSize="10" />
                   <Grid ColumnDefinitions="*,*,*" ColumnSpacing="5">
