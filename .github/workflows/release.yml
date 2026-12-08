@@ -67,6 +67,13 @@ jobs:
       - name: Create Windows ZIP
         shell: pwsh
         run: Compress-Archive -Path publish/* -DestinationPath "JUSU-Studio-${{ steps.version.outputs.value }}-win-x64.zip"
+      - name: Install Inno Setup
+        run: choco install innosetup --yes --no-progress
+      - name: Build Windows installer
+        shell: pwsh
+        run: |
+          & "${env:ProgramFiles(x86)}\\Inno Setup 6\\ISCC.exe" "/DMyAppVersion=${{ steps.version.outputs.value }}" packaging/windows/JUSU-Studio.iss
+          if (-not (Test-Path "installer-output/JUSU-Studio-Setup-${{ steps.version.outputs.value }}-win-x64.exe")) { throw "Windows setup installer was not produced." }
       - name: Verify ZIP archive
         shell: pwsh
         run: |
@@ -79,13 +86,28 @@ jobs:
           $archive = "JUSU-Studio-${{ steps.version.outputs.value }}-win-x64.zip"
           $hash = (Get-FileHash $archive -Algorithm SHA256).Hash.ToLower()
           "$hash  $archive" | Out-File -Encoding ascii "$archive.sha256"
-      - name: Upload Windows package
+      - name: Generate installer SHA-256 checksum
+        shell: pwsh
+        run: |
+          $installer = "installer-output/JUSU-Studio-Setup-${{ steps.version.outputs.value }}-win-x64.exe"
+          $hash = (Get-FileHash $installer -Algorithm SHA256).Hash.ToLower()
+          "$hash  $(Split-Path $installer -Leaf)" | Out-File -Encoding ascii "$installer.sha256"
+      - name: Upload Windows portable package
         uses: actions/upload-artifact@v4
         with:
-          name: JUSU-Studio-${{ steps.version.outputs.value }}-win-x64
+          name: JUSU-Studio-${{ steps.version.outputs.value }}-win-x64-portable
           path: |
             JUSU-Studio-${{ steps.version.outputs.value }}-win-x64.zip
             JUSU-Studio-${{ steps.version.outputs.value }}-win-x64.zip.sha256
+          if-no-files-found: error
+          retention-days: 30
+      - name: Upload Windows installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: JUSU-Studio-Setup-${{ steps.version.outputs.value }}-win-x64
+          path: |
+            installer-output/JUSU-Studio-Setup-${{ steps.version.outputs.value }}-win-x64.exe
+            installer-output/JUSU-Studio-Setup-${{ steps.version.outputs.value }}-win-x64.exe.sha256
           if-no-files-found: error
           retention-days: 30
 
