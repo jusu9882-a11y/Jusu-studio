@@ -48,6 +48,27 @@ public sealed class CoordinateSystemServiceTests
     }
 
     [Fact]
+    public void ApplyWorldRotation_RotatesAroundSuppliedWorldAxis()
+    {
+        var transform = new SceneTransform
+        {
+            RotationDegrees = Vector3.Zero,
+            Position = new Vector3(2, 3, 4)
+        };
+        var rotated = CoordinateSystemService.ApplyWorldRotation(transform, Vector3.UnitZ, 90f);
+        var direction = CoordinateSystemService.LocalDirectionToWorld(Vector3.UnitX, rotated);
+        AssertVectorNear(Vector3.UnitY, direction);
+        Assert.Equal(transform.Position, rotated.Position);
+    }
+
+    [Fact]
+    public void ApplyWorldRotation_RejectsZeroAxis()
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            CoordinateSystemService.ApplyWorldRotation(new SceneTransform(), Vector3.Zero, 45f));
+    }
+
+    [Fact]
     public void WorldPositionToLocal_RejectsSingularTransform()
     {
         var transform = new SceneTransform { Scale = new Vector3(1, 0, 1) };
