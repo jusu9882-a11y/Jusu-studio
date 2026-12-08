@@ -947,6 +947,14 @@ public partial class MainWindow : Window
 
     private void ResetView_Click(object? sender, RoutedEventArgs e) => Viewport.ResetView();
 
+    private void TransformSpace_SelectionChanged(object? sender, SelectionChangedEventArgs e)
+    {
+        if (TransformSpaceSelector.SelectedIndex >= 0)
+            Viewport.SetTransformSpace(TransformSpaceSelector.SelectedIndex == 0
+                ? JUSU.Studio.Core.Scene.TransformSpace.World
+                : JUSU.Studio.Core.Scene.TransformSpace.Local);
+    }
+
     private void GizmoMode_Click(object? sender, RoutedEventArgs e)
     {
         if (sender is Button { CommandParameter: string mode }) Viewport.SetGizmoMode(mode);
