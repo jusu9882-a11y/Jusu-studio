@@ -120,7 +120,7 @@
                   <TextBlock Text="TRANSFORM INSPECTOR" Foreground="#AAB3C5" FontSize="11" FontWeight="Bold" />
                   <TextBlock Text="Transform coordinates" Foreground="#929DB2" FontSize="10" />
                   <ComboBox ItemsSource="{Binding TransformSpaces}" SelectedItem="{Binding SelectedTransformSpace, Mode=TwoWay}" x:Name="InspectorTransformSpaceSelector" SelectionChanged="TransformSpace_SelectionChanged" />
-                  <TextBlock Text="Position components use the selected world or object-local axes. Rotation remains Euler angles; scale remains object-relative." Foreground="#7E899D" FontSize="10" TextWrapping="Wrap" />
+                  <TextBlock Text="World uses global axes. Local uses the selected object's orientation about the world origin. Work Plane uses the active work-plane origin and axes. Rotation remains Euler angles; scale remains object-relative." Foreground="#7E899D" FontSize="10" TextWrapping="Wrap" />
                   <TextBlock Text="Position · X / Y / Z (selected axes)" Foreground="#929DB2" FontSize="10" />
                   <Grid ColumnDefinitions="*,*,*" ColumnSpacing="5">
                     <TextBox Text="{Binding PositionX, Mode=TwoWay}" Watermark="X" />
