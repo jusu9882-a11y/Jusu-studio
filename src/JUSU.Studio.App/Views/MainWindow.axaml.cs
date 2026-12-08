@@ -966,6 +966,15 @@ public partial class MainWindow : Window
             ParseFiniteFloat(CadBevelWidthInput.Text, "Bevel width")));
     }
 
+    private void BooleanUnion_Click(object? sender, RoutedEventArgs e) =>
+        RunCadEdit(() => Viewport.ApplyBooleanToSelection("Union"));
+
+    private void BooleanSubtract_Click(object? sender, RoutedEventArgs e) =>
+        RunCadEdit(() => Viewport.ApplyBooleanToSelection("Subtract"));
+
+    private void BooleanIntersect_Click(object? sender, RoutedEventArgs e) =>
+        RunCadEdit(() => Viewport.ApplyBooleanToSelection("Intersect"));
+
     private void RunCadEdit(Func<string> edit)
     {
         try
