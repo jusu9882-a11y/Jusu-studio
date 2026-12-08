@@ -150,6 +150,7 @@ public sealed class SceneProjectSerializerTests
         var item = Assert.Single(project.Objects);
         Assert.NotEqual(Guid.Empty, item.Id);
         Assert.Null(item.ParentId);
+        Assert.Equal(SceneMaterial.Default, item.Material);
     }
 
     [Fact]
