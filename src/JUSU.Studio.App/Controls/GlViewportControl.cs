@@ -70,15 +70,19 @@ public sealed class GlViewportControl : OpenGlControlBase
         if (indices.Length == 0 || indices.Any(index => index < 0 || index >= _sceneObjects.Count || SceneHierarchyService.IsEffectivelyLocked(_sceneObjects, _sceneObjects[index].Id)))
             return false;
 
+        var worldTransforms = indices.ToDictionary(index => index,
+            index => SceneHierarchyService.GetWorldTransform(_sceneObjects, _sceneObjects[index].Id));
         var projected = indices.Select(index =>
-            (Index: index, Position: ConstructionPlaneService.ProjectPoint(_sceneObjects[index].Transform.Position, plane, offset)))
-            .ToArray();
-        if (projected.All(item => item.Position == _sceneObjects[item.Index].Transform.Position))
+            (Index: index, Transform: worldTransforms[index] with
+            {
+                Position = ConstructionPlaneService.ProjectPoint(worldTransforms[index].Position, plane, offset)
+            })).ToArray();
+        if (projected.All(item => item.Transform.Position == worldTransforms[item.Index].Position))
             return true;
 
         SaveUndoState();
         foreach (var item in projected)
-            _sceneObjects[item.Index].Transform = _sceneObjects[item.Index].Transform with { Position = item.Position };
+            SceneHierarchyService.SetWorldTransform(_sceneObjects, _sceneObjects[item.Index].Id, item.Transform);
         RebuildSceneMesh();
         return true;
     }
@@ -89,13 +93,17 @@ public sealed class GlViewportControl : OpenGlControlBase
         var indices = _selectedObjectIndices.OrderBy(index => index).ToArray();
         if (indices.Length == 0 || indices.Any(index => index < 0 || index >= _sceneObjects.Count || SceneHierarchyService.IsEffectivelyLocked(_sceneObjects, _sceneObjects[index].Id)))
             return false;
+        var worldTransforms = indices.ToDictionary(index => index,
+            index => SceneHierarchyService.GetWorldTransform(_sceneObjects, _sceneObjects[index].Id));
         var projected = indices.Select(index =>
-            (Index: index, Position: ConstructionPlaneService.ProjectPoint(_sceneObjects[index].Transform.Position, normalized)))
-            .ToArray();
-        if (projected.All(item => item.Position == _sceneObjects[item.Index].Transform.Position)) return true;
+            (Index: index, Transform: worldTransforms[index] with
+            {
+                Position = ConstructionPlaneService.ProjectPoint(worldTransforms[index].Position, normalized)
+            })).ToArray();
+        if (projected.All(item => item.Transform.Position == worldTransforms[item.Index].Position)) return true;
         SaveUndoState();
         foreach (var item in projected)
-            _sceneObjects[item.Index].Transform = _sceneObjects[item.Index].Transform with { Position = item.Position };
+            SceneHierarchyService.SetWorldTransform(_sceneObjects, _sceneObjects[item.Index].Id, item.Transform);
         RebuildSceneMesh();
         return true;
     }
@@ -108,14 +116,15 @@ public sealed class GlViewportControl : OpenGlControlBase
         if (indices.Length == 0 || indices.Any(index => index < 0 || index >= _sceneObjects.Count || SceneHierarchyService.IsEffectivelyLocked(_sceneObjects, _sceneObjects[index].Id)))
             return false;
         var anchorIndex = indices[0];
-        var delta = target - _sceneObjects[anchorIndex].Transform.Position;
+        var worldTransforms = indices.ToDictionary(index => index,
+            index => SceneHierarchyService.GetWorldTransform(_sceneObjects, _sceneObjects[index].Id));
+        var delta = target - worldTransforms[anchorIndex].Position;
         if (delta == Vector3.Zero) return true;
+        var topLevel = FilterTopLevelTransformTargets(indices);
         SaveUndoState();
-        foreach (var index in indices)
-            _sceneObjects[index].Transform = _sceneObjects[index].Transform with
-            {
-                Position = _sceneObjects[index].Transform.Position + delta
-            };
+        foreach (var index in topLevel)
+            SceneHierarchyService.SetWorldTransform(_sceneObjects, _sceneObjects[index].Id,
+                worldTransforms[index] with { Position = worldTransforms[index].Position + delta });
         RebuildSceneMesh();
         return true;
     }
