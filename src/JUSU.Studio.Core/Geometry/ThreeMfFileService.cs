@@ -172,7 +172,7 @@ public static class ThreeMfFileService
         await using var stream = entry.Open();
         var settings = new XmlWriterSettings { Encoding = new UTF8Encoding(false), Indent = true, CloseOutput = false };
         using var writer = XmlWriter.Create(stream, settings);
-        cancellationToken.ThrowIfCancellationRequested();
+        token.ThrowIfCancellationRequested();
         document.Save(writer, SaveOptions.None);
         await writer.FlushAsync();
     }
