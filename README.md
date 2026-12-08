@@ -25,6 +25,8 @@ Active development on a modular .NET 8+ and Avalonia architecture. Implemented f
 - Manifold edge bevel/chamfer with generated transition strips.
 - Vertex-level move and scale operations using unique exact coordinate positions; duplicated triangle corners at the same position are edited together.
 - Uniform Laplacian mesh smoothing with configurable iteration count and strength, optional boundary pinning, non-manifold input rejection, and collapsed-triangle protection; edits are undoable and respect inherited object locking.
+- Per-object editable surface materials with normalized RGB base color, metallic and roughness controls; OpenGL viewport shading uses per-face normals and a simple real-time diffuse/specular lighting model, with selection highlighting.
+- Native `.jusu` project format v6 persists object materials and remains backward-compatible with project versions v1–v5.
 - CAD mesh editing controls in the object inspector; operations are undoable and respect inherited object locking.
 - Precision engineering tools in the inspector: set explicit positive local dimensions, align the active object to a second selected root-level reference by minimum/center/maximum bounds anchors on X/Y/Z, and snap the selected object's position to a configurable grid. These edits are undoable and respect inherited object locking.
 
