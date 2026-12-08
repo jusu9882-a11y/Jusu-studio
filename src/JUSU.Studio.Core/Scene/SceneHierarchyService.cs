@@ -228,14 +228,14 @@ public static class SceneHierarchyService
 
     private static Vector3 ToEulerDegrees(Quaternion q)
     {
-        var sinPitch = 2f * (q.W * q.X - q.Z * q.Y);
-        var pitch = MathF.Abs(sinPitch) >= 1f
-            ? MathF.CopySign(MathF.PI / 2f, sinPitch)
-            : MathF.Asin(sinPitch);
-        var roll = MathF.Atan2(2f * (q.W * q.Z + q.X * q.Y),
-            1f - 2f * (q.X * q.X + q.Z * q.Z));
-        var yaw = MathF.Atan2(2f * (q.W * q.Y + q.X * q.Z),
+        var pitch = MathF.Atan2(
+            2f * (q.W * q.X + q.Y * q.Z),
             1f - 2f * (q.X * q.X + q.Y * q.Y));
+        var sinYaw = Math.Clamp(2f * (q.W * q.Y - q.Z * q.X), -1f, 1f);
+        var yaw = MathF.Asin(sinYaw);
+        var roll = MathF.Atan2(
+            2f * (q.W * q.Z + q.X * q.Y),
+            1f - 2f * (q.Y * q.Y + q.Z * q.Z));
         const float degrees = 180f / MathF.PI;
         return new Vector3(pitch * degrees, yaw * degrees, roll * degrees);
     }
