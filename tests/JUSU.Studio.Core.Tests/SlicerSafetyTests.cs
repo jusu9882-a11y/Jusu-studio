@@ -91,6 +91,43 @@ public sealed class SlicerSafetyTests
     }
 
     [Fact]
+    public void Slice_GeneratesSolidBottomAndTopSkinsWhenInfillIsZero()
+    {
+        var item = new SceneObject("Cube", PrimitiveFactory.CreateCube());
+        var profile = new PrintProfile
+        {
+            LayerHeight = 0.2f,
+            InfillDensity = 0f,
+            BottomSolidLayers = 1,
+            TopSolidLayers = 1
+        };
+
+        var result = SlicerEngine.Slice([item], profile);
+
+        Assert.True(result.Layers.Count >= 3);
+        Assert.Contains(result.Layers[0].Paths, path => path.IsInfill);
+        Assert.DoesNotContain(result.Layers[1].Paths, path => path.IsInfill);
+        Assert.Contains(result.Layers[^1].Paths, path => path.IsInfill);
+        Assert.True(result.FilamentLengthMm > 0);
+    }
+
+    [Fact]
+    public void Slice_DoesNotGenerateSolidSkinsWhenSkinLayerCountsAreZero()
+    {
+        var item = new SceneObject("Cube", PrimitiveFactory.CreateCube());
+        var profile = new PrintProfile
+        {
+            InfillDensity = 0f,
+            BottomSolidLayers = 0,
+            TopSolidLayers = 0
+        };
+
+        var result = SlicerEngine.Slice([item], profile);
+
+        Assert.All(result.Layers, layer => Assert.DoesNotContain(layer.Paths, path => path.IsInfill));
+    }
+
+    [Fact]
     public void Slice_RejectsInvalidProfileBeforeProcessingScene()
     {
         var item = new SceneObject("Cube", PrimitiveFactory.CreateCube());
