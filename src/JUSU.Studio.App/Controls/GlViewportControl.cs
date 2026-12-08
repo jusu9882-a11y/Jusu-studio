@@ -198,7 +198,7 @@ public sealed class GlViewportControl : OpenGlControlBase
         {
             var parent = _sceneObjects.FirstOrDefault(item => item.Id == targetId);
             if (parent is null) return false;
-            if (parent.IsLocked) return false;
+            if (SceneHierarchyService.IsEffectivelyLocked(_sceneObjects, parent.Id)) return false;
         }
         var preview = _sceneObjects.Select(item => new SceneObject(item.Name, item.Mesh, item.Id)
         {
