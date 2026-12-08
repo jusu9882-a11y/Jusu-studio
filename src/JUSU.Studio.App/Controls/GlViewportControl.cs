@@ -1431,7 +1431,7 @@ public sealed class GlViewportControl : OpenGlControlBase
 
     private EditorState CaptureState() =>
         new(_sceneObjects.Select(item => new ObjectState(item.Id, item.ParentId, item.Name, item.GroupName, item.IsHidden, item.IsLocked, item.Mesh, item.Transform)).ToArray(),
-            _selectedObjectIndex, _selectedObjectIndices.ToArray(), _collapsedGroups.ToArray(), SceneUnit, _workPlanes.ToArray(), _activeWorkPlaneId);
+            _selectedObjectIndex, _selectedObjectIndices.ToArray(), _collapsedGroups.ToArray(), _collapsedHierarchyObjects.ToArray(), SceneUnit, _workPlanes.ToArray(), _activeWorkPlaneId);
 
     private void RestoreState(EditorState state)
     {
