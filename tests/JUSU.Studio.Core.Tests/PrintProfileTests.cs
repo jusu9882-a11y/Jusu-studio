@@ -48,6 +48,24 @@ public sealed class PrintProfileTests
     }
 
     [Theory]
+    [InlineData(-1, 3)]
+    [InlineData(21, 3)]
+    public void Validate_RejectsBottomSolidLayerCountsOutsideSupportedRange(int bottom, int top)
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            new PrintProfile { BottomSolidLayers = bottom, TopSolidLayers = top }.Validate());
+    }
+
+    [Theory]
+    [InlineData(3, -1)]
+    [InlineData(3, 21)]
+    public void Validate_RejectsTopSolidLayerCountsOutsideSupportedRange(int bottom, int top)
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            new PrintProfile { BottomSolidLayers = bottom, TopSolidLayers = top }.Validate());
+    }
+
+    [Theory]
     [InlineData(0.049f)]
     [InlineData(0.801f)]
     [InlineData(float.NaN)]
