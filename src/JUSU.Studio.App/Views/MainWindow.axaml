@@ -278,7 +278,7 @@
                   <TextBox Text="{Binding BeamTipLoadNewtons, Mode=TwoWay}" Watermark="Tip load (N)" />
                   <TextBox Text="{Binding BeamYieldStrengthPascals, Mode=TwoWay}" Watermark="Yield strength (Pa)" />
                   <TextBox Text="{Binding BeamSafetyFactorTarget, Mode=TwoWay}" Watermark="Target safety factor" />
-                  <Button Content="Run Cantilever Analysis" Click="RunBeamAnalysis_Click" />
+                  <Button x:Name="RunBeamAnalysisButton" Content="Run Cantilever Analysis" />
                   <TextBlock Text="{Binding BeamAnalysisResult}" Foreground="#D5DBE7" TextWrapping="Wrap" />
                   <TextBlock Text="Analytical beam idealisation only; not 3D FEA, fatigue, buckling, joints, or design certification." Foreground="#E0B36D" FontSize="10" TextWrapping="Wrap" />
                   <Separator Margin="0,6" />
