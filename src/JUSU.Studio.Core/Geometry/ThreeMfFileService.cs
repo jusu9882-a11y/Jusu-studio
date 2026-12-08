@@ -174,7 +174,8 @@ public static class ThreeMfFileService
         using var writer = XmlWriter.Create(stream, settings);
         token.ThrowIfCancellationRequested();
         document.Save(writer);
-        await writer.FlushAsync();
+        writer.Flush();
+        await stream.FlushAsync(token);
     }
 
     private static float GetUnitScale(string? unit) => unit switch
