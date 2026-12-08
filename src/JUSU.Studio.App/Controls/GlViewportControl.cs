@@ -35,6 +35,7 @@ public sealed class GlViewportControl : OpenGlControlBase
     private int _selectedObjectIndex = -1;
     private readonly HashSet<int> _selectedObjectIndices = [];
     private readonly HashSet<string> _collapsedGroups = new(StringComparer.Ordinal);
+    private readonly HashSet<Guid> _collapsedHierarchyObjects = [];
     private Point _pointerDown;
     private bool _pointerMoved;
     private bool _distanceMeasureMode;
@@ -152,9 +153,10 @@ public sealed class GlViewportControl : OpenGlControlBase
             void Append(SceneObject item, int depth)
             {
                 var hasChildren = children.TryGetValue(item.Id, out var descendants) && descendants.Length > 0;
+                var collapsed = _collapsedHierarchyObjects.Contains(item.Id);
                 var groupLabel = string.IsNullOrWhiteSpace(item.GroupName) ? string.Empty : $"  [{item.GroupName}]";
-                rows.Add($"{new string(' ', depth * 3)}{(hasChildren ? "▾" : "•")} {item.Name}{groupLabel}");
-                if (hasChildren)
+                rows.Add($"{new string(' ', depth * 3)}{(hasChildren ? (collapsed ? "▸" : "▾") : "•")} {item.Name}{groupLabel}");
+                if (hasChildren && !collapsed)
                     foreach (var child in descendants!) Append(child, depth + 1);
             }
         }
@@ -175,12 +177,22 @@ public sealed class GlViewportControl : OpenGlControlBase
             void Append(SceneObject item, int index)
             {
                 rows.Add(index);
-                if (children.TryGetValue(item.Id, out var descendants))
+                if (!_collapsedHierarchyObjects.Contains(item.Id) && children.TryGetValue(item.Id, out var descendants))
                     foreach (var child in descendants) Append(child.item, child.index);
             }
         }
     }
     public IReadOnlyList<string?> HierarchyRowGroupNames => Enumerable.Repeat<string?>(null, HierarchyRows.Count).ToArray();
+    public bool ToggleSelectedHierarchyBranch()
+    {
+        if (!HasSelection) return false;
+        var selected = _sceneObjects[_selectedObjectIndex];
+        if (!_sceneObjects.Any(item => item.ParentId == selected.Id)) return false;
+        if (!_collapsedHierarchyObjects.Add(selected.Id)) _collapsedHierarchyObjects.Remove(selected.Id);
+        SceneChanged?.Invoke(this, EventArgs.Empty);
+        return true;
+    }
+
     public string? SelectedParentName => HasSelection && _sceneObjects[_selectedObjectIndex].ParentId is { } parentId
         ? _sceneObjects.FirstOrDefault(item => item.Id == parentId)?.Name
         : null;
@@ -363,7 +375,7 @@ public sealed class GlViewportControl : OpenGlControlBase
     private readonly OrbitCamera _camera = new();
 
     private sealed record ObjectState(Guid Id, Guid? ParentId, string Name, string? GroupName, bool IsHidden, bool IsLocked, MeshData Mesh, SceneTransform Transform);
-    private sealed record EditorState(ObjectState[] Objects, int SelectedIndex, int[] SelectedIndices, string[] CollapsedGroups, MeasurementUnit SceneUnit, ConstructionWorkPlane[] WorkPlanes, string? ActiveWorkPlaneId);
+    private sealed record EditorState(ObjectState[] Objects, int SelectedIndex, int[] SelectedIndices, string[] CollapsedGroups, Guid[] CollapsedHierarchyObjects, MeasurementUnit SceneUnit, ConstructionWorkPlane[] WorkPlanes, string? ActiveWorkPlaneId);
 
     private static readonly float[] GridVertices = BuildGridVertices();
 
@@ -1442,6 +1454,10 @@ public sealed class GlViewportControl : OpenGlControlBase
             .ToHashSet(StringComparer.Ordinal);
         foreach (var groupName in state.CollapsedGroups)
             if (restoredGroups.Contains(groupName)) _collapsedGroups.Add(groupName);
+        _collapsedHierarchyObjects.Clear();
+        var restoredIds = _sceneObjects.Select(item => item.Id).ToHashSet();
+        foreach (var objectId in state.CollapsedHierarchyObjects)
+            if (restoredIds.Contains(objectId)) _collapsedHierarchyObjects.Add(objectId);
         RebuildSceneMesh();
     }
 
