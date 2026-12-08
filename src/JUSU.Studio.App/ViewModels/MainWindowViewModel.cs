@@ -81,7 +81,7 @@ public partial class MainWindowViewModel : ObservableObject
     public string[] WorkPlaneNames { get; set; } = [];
 
     [ObservableProperty] private string selectedTransformSpace = "World";
-    public string[] TransformSpaces { get; } = ["World", "Local"];
+    public string[] TransformSpaces { get; } = ["World", "Local", "Work Plane"];
 
     [ObservableProperty] private string positionX = "0";
     [ObservableProperty] private string positionY = "0";
