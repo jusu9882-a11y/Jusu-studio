@@ -1,0 +1,167 @@
+name: Package JUSU Studio
+
+on:
+  push:
+    branches:
+      - feature/scene-grouping
+    tags:
+      - "v*"
+  pull_request:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Release validation
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up .NET 8
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - name: Restore
+        run: dotnet restore JUSU.Studio.sln
+      - name: Build Release
+        run: dotnet build JUSU.Studio.sln --configuration Release --no-restore
+      - name: Run tests
+        run: dotnet test JUSU.Studio.sln --configuration Release --no-build --no-restore
+
+  package-windows:
+    name: Windows x64 package
+    needs: test
+    runs-on: windows-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up .NET 8
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - name: Select package version
+        id: version
+        shell: bash
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            version="${GITHUB_REF_NAME#v}"
+          else
+            version="0.1.0-preview.${GITHUB_RUN_NUMBER}"
+          fi
+          echo "value=$version" >> "$GITHUB_OUTPUT"
+      - name: Publish self-contained Windows application
+        run: dotnet publish src/JUSU.Studio.App/JUSU.Studio.App.csproj --configuration Release --runtime win-x64 --self-contained true -p:Version=${{ steps.version.outputs.value }} --output publish
+      - name: Verify application executable and dependencies
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "publish/JUSU.Studio.App.exe")) { throw "JUSU.Studio.App.exe was not produced." }
+          if (-not (Get-ChildItem publish -Filter "*.dll" -File)) { throw "Published .NET application dependencies are missing." }
+      - name: Add release documentation
+        shell: pwsh
+        run: |
+          Copy-Item README.md publish/
+          Copy-Item CHANGELOG.md publish/
+      - name: Create Windows ZIP
+        shell: pwsh
+        run: Compress-Archive -Path publish/* -DestinationPath "JUSU-Studio-${{ steps.version.outputs.value }}-win-x64.zip"
+      - name: Install Inno Setup
+        run: choco install innosetup --yes --no-progress
+      - name: Build Windows installer
+        shell: pwsh
+        run: |
+          & "${env:ProgramFiles(x86)}\\Inno Setup 6\\ISCC.exe" "/DMyAppVersion=${{ steps.version.outputs.value }}" packaging/windows/JUSU-Studio.iss
+          if (-not (Test-Path "installer-output/JUSU-Studio-Setup-${{ steps.version.outputs.value }}-win-x64.exe")) { throw "Windows setup installer was not produced." }
+      - name: Verify ZIP archive
+        shell: pwsh
+        run: |
+          $archive = "JUSU-Studio-${{ steps.version.outputs.value }}-win-x64.zip"
+          if (-not (Test-Path $archive)) { throw "Package archive was not created." }
+          if ((Get-Item $archive).Length -le 0) { throw "Package archive is empty." }
+      - name: Generate SHA-256 checksum
+        shell: pwsh
+        run: |
+          $archive = "JUSU-Studio-${{ steps.version.outputs.value }}-win-x64.zip"
+          $hash = (Get-FileHash $archive -Algorithm SHA256).Hash.ToLower()
+          "$hash  $archive" | Out-File -Encoding ascii "$archive.sha256"
+      - name: Generate installer SHA-256 checksum
+        shell: pwsh
+        run: |
+          $installer = "installer-output/JUSU-Studio-Setup-${{ steps.version.outputs.value }}-win-x64.exe"
+          $hash = (Get-FileHash $installer -Algorithm SHA256).Hash.ToLower()
+          "$hash  $(Split-Path $installer -Leaf)" | Out-File -Encoding ascii "$installer.sha256"
+      - name: Upload Windows portable package
+        uses: actions/upload-artifact@v4
+        with:
+          name: JUSU-Studio-${{ steps.version.outputs.value }}-win-x64-portable
+          path: |
+            JUSU-Studio-${{ steps.version.outputs.value }}-win-x64.zip
+            JUSU-Studio-${{ steps.version.outputs.value }}-win-x64.zip.sha256
+          if-no-files-found: error
+          retention-days: 30
+      - name: Upload Windows installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: JUSU-Studio-Setup-${{ steps.version.outputs.value }}-win-x64
+          path: |
+            installer-output/JUSU-Studio-Setup-${{ steps.version.outputs.value }}-win-x64.exe
+            installer-output/JUSU-Studio-Setup-${{ steps.version.outputs.value }}-win-x64.exe.sha256
+          if-no-files-found: error
+          retention-days: 30
+
+  package-android:
+    name: Android APK preview
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up .NET 8
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: Configure Android SDK
+        shell: bash
+        run: |
+          sdk_root="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          sdkmanager_path="$(find "$sdk_root/cmdline-tools" -type f -name sdkmanager -print -quit 2>/dev/null || true)"
+          if [[ -z "$sdkmanager_path" ]]; then
+            echo "Android SDK command-line tools were not found under $sdk_root/cmdline-tools."
+            find "$sdk_root" -maxdepth 4 -type f -name sdkmanager -print 2>/dev/null || true
+            exit 1
+          fi
+          echo "ANDROID_HOME=$sdk_root" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$sdk_root" >> "$GITHUB_ENV"
+          echo "$(dirname "$sdkmanager_path")" >> "$GITHUB_PATH"
+          echo "$sdk_root/platform-tools" >> "$GITHUB_PATH"
+          echo "Using Android SDK manager at: $sdkmanager_path"
+      - name: Accept Android SDK licenses
+        run: yes | sdkmanager --licenses
+      - name: Install Android API 34 platform
+        run: sdkmanager "platforms;android-34" "build-tools;34.0.0" "platform-tools"
+      - name: Install .NET Android workload
+        run: dotnet workload install android
+      - name: Publish installable Android preview APK
+        run: dotnet publish src/JUSU.Studio.Android/JUSU.Studio.Android.csproj --configuration Debug --framework net8.0-android34.0 -p:AndroidPackageFormat=apk
+      - name: Locate and stage APK
+        shell: bash
+        run: |
+          apk="$(find src/JUSU.Studio.Android/bin/Debug/net8.0-android34.0 -type f \( -name '*Signed.apk' -o -name '*.apk' \) | head -n 1)"
+          test -n "$apk"
+          mkdir -p android-artifact
+          cp "$apk" android-artifact/JUSU-Studio-Android-preview.apk
+          sha256sum android-artifact/JUSU-Studio-Android-preview.apk > android-artifact/JUSU-Studio-Android-preview.apk.sha256
+      - name: Upload Android APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: JUSU-Studio-Android-preview
+          path: android-artifact/*
+          if-no-files-found: error
+          retention-days: 30

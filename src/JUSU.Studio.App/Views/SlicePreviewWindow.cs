@@ -54,7 +54,8 @@ public sealed class SlicePreviewWindow : Window
         };
         var legend = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 18 };
         legend.Children.Add(LegendItem("#F2A65A", "Perimeter"));
-        legend.Children.Add(LegendItem("#62C7B5", "Infill"));
+        legend.Children.Add(LegendItem("#62C7B5", "Sparse infill"));
+        legend.Children.Add(LegendItem("#A78BFA", "Solid skin"));
         legend.Children.Add(LegendItem("#667085", "Build plate"));
 
         var stats = new TextBlock

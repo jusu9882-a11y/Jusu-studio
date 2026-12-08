@@ -1,6 +1,14 @@
 <Project>
   <PropertyGroup>
     <TargetFramework>net8.0</TargetFramework>
+    <Version>0.1.0-preview.1</Version>
+    <AssemblyVersion>0.1.0.0</AssemblyVersion>
+    <FileVersion>0.1.0.0</FileVersion>
+    <InformationalVersion>$(Version)</InformationalVersion>
+    <Company>JUSU TECH TEAM</Company>
+    <Product>JUSU Studio</Product>
+    <Authors>JUSU TECH TEAM</Authors>
+    <Description>Cross-platform desktop 3D modelling, scene editing, slicing and printer workflow application.</Description>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <LangVersion>12.0</LangVersion>

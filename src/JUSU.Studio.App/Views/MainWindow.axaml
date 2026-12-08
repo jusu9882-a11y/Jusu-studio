@@ -21,9 +21,9 @@
     <Border Grid.Row="1" Grid.Column="0" Background="#202432" Padding="14">
       <StackPanel Spacing="10">
         <TextBlock Text="WORKSPACES" Foreground="#929DB2" FontSize="11" FontWeight="Bold" Margin="8,12,0,8" />
-        <Button Content="  Build" HorizontalContentAlignment="Left" CommandParameter="Build" Click="Workspace_Click" />
-        <Button Content="  Scene" HorizontalContentAlignment="Left" CommandParameter="Scene" Click="Workspace_Click" />
-        <Button Content="  Print" HorizontalContentAlignment="Left" CommandParameter="Print" Click="Workspace_Click" />
+        <Button x:Name="BuildWorkspaceButton" Content="Build Workspace" HorizontalContentAlignment="Left" CommandParameter="Build" Click="Workspace_Click" />
+        <Button x:Name="SceneWorkspaceButton" Content="Scene Workspace" HorizontalContentAlignment="Left" CommandParameter="Scene" Click="Workspace_Click" />
+        <Button x:Name="PrintWorkspaceButton" Content="Print Workspace" HorizontalContentAlignment="Left" CommandParameter="Print" Click="Workspace_Click" />
         <Separator Margin="0,12" />
         <TextBlock Text="PROJECT" Foreground="#929DB2" FontSize="11" FontWeight="Bold" Margin="8,4,0,4" />
         <TextBlock Text="{Binding ProjectStatus}" Foreground="#D5DBE7" TextWrapping="Wrap" Margin="8,0" />
@@ -35,38 +35,47 @@
       <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,16">
         <StackPanel Spacing="3">
           <TextBlock Text="{Binding ActiveWorkspace}" FontSize="26" FontWeight="SemiBold" />
-          <TextBlock Text="A clear workspace for your 3D creation process." Foreground="#929DB2" />
+          <TextBlock x:Name="WorkspaceDescription" Text="Project setup, file exchange and scene preparation." Foreground="#929DB2" />
         </StackPanel>
-        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-          <Button Content="New Save" Click="SaveProject_Click" />
-          <Button Content="Open" Click="OpenProject_Click" />
-          <Button Content="Import OBJ/STL/GLB" Click="ImportMesh_Click" />
-          <Button Content="Export OBJ" Click="ExportObj_Click" />
-          <Button Content="Export STL" Click="ExportStl_Click" />
-          <Button Content="Export GLB" Click="ExportGlb_Click" />
-          <Button Content="Slice &amp; Export G-code" Click="SliceGCode_Click" />
-          <Button Content="Preview Slice" Click="PreviewSlice_Click" />
-          <Button Content="Undo" Click="Undo_Click" />
-          <Button Content="Redo" Click="Redo_Click" />
-          <Button Content="Duplicate" Click="Duplicate_Click" />
-          <Button Content="Delete" Click="Delete_Click" />
-          <Button Content="＋ Cube" Click="AddCube_Click" />
-          <Button Content="Sphere" Click="AddSphere_Click" />
-          <Button Content="Cylinder" Click="AddCylinder_Click" />
-          <Button Content="Plane" Click="AddPlane_Click" />
-          <ComboBox x:Name="ObjectSelector" Width="145" PlaceholderText="Select object" SelectionChanged="ObjectSelector_SelectionChanged" />
-          <Button Content="X −" CommandParameter="left" Click="Transform_Click" />
-          <Button Content="X +" CommandParameter="right" Click="Transform_Click" />
-          <Button Content="Move Gizmo" CommandParameter="Move" Click="GizmoMode_Click" />
-          <Button Content="Rotate Gizmo" CommandParameter="Rotate" Click="GizmoMode_Click" />
-          <Button Content="Scale Gizmo" CommandParameter="Scale" Click="GizmoMode_Click" />
-          <Button Content="Frame Selected" Click="FrameSelected_Click" />
-          <Button Content="Frame All" Click="FrameAll_Click" />
-          <Button Content="Reset View" Click="ResetView_Click" />
-          <Button Content="Rotate +15°" Click="Rotate_Click" />
-          <Button Content="Scale +" Click="ScaleUp_Click" />
-          <Button Content="Scale −" Click="ScaleDown_Click" />
-        </StackPanel>
+        <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Disabled" HorizontalScrollBarVisibility="Auto" VerticalAlignment="Center">
+          <StackPanel x:Name="ToolbarActions" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+            <Button Content="Save" Click="SaveProject_Click" Tag="Build" />
+            <Button Content="Open" Click="OpenProject_Click" Tag="Build" />
+            <Button Content="Import Mesh" Click="ImportMesh_Click" Tag="Build" />
+            <Button Content="Export OBJ" Click="ExportObj_Click" Tag="Build" />
+            <Button Content="Export STL" Click="ExportStl_Click" Tag="Build" />
+            <Button Content="Export GLB" Click="ExportGlb_Click" Tag="Build" />
+            <Button Content="Export PLY" Click="ExportPly_Click" Tag="Build" />
+            <Button Content="Export 3MF" Click="ExportThreeMf_Click" Tag="Build" />
+            <Button Content="Slice &amp; Export G-code" Click="SliceGCode_Click" Tag="Print" />
+            <Button Content="Preview Slice" Click="PreviewSlice_Click" Tag="Print" />
+            <Button Content="Undo" Click="Undo_Click" Tag="Scene" />
+            <Button Content="Redo" Click="Redo_Click" Tag="Scene" />
+            <Button Content="Duplicate" Click="Duplicate_Click" Tag="Scene" />
+            <Button Content="Delete" Click="Delete_Click" Tag="Scene" />
+            <Button Content="Repair Mesh" Click="RepairMesh_Click" Tag="Scene" />
+            <Button Content="Validate Mesh" Click="InspectTopology_Click" Tag="Scene" />
+            <Button Content="＋ Cube" Click="AddCube_Click" Tag="Scene" />
+            <Button Content="Sphere" Click="AddSphere_Click" Tag="Scene" />
+            <Button Content="Cylinder" Click="AddCylinder_Click" Tag="Scene" />
+            <Button Content="Plane" Click="AddPlane_Click" Tag="Scene" />
+            <ComboBox x:Name="ObjectSelector" Width="145" PlaceholderText="Select object" SelectionChanged="ObjectSelector_SelectionChanged" Tag="Scene" />
+            <Button Content="X −" CommandParameter="left" Click="Transform_Click" Tag="Scene" />
+            <Button Content="X +" CommandParameter="right" Click="Transform_Click" Tag="Scene" />
+            <Button Content="Move Gizmo" CommandParameter="Move" Click="GizmoMode_Click" Tag="Scene" />
+            <Button Content="Rotate Gizmo" CommandParameter="Rotate" Click="GizmoMode_Click" Tag="Scene" />
+            <Button Content="Scale Gizmo" CommandParameter="Scale" Click="GizmoMode_Click" Tag="Scene" />
+            <TextBlock Text="Transform space" VerticalAlignment="Center" Tag="Scene" />
+            <ComboBox x:Name="TransformSpaceSelector" Width="100" ItemsSource="{Binding TransformSpaces}" SelectedItem="{Binding SelectedTransformSpace, Mode=TwoWay}" SelectionChanged="TransformSpace_SelectionChanged" Tag="Scene" />
+            <Button Content="Frame Selected" Click="FrameSelected_Click" Tag="Scene" />
+            <Button Content="Frame Selection" Click="FrameSelection_Click" Tag="Scene" />
+            <Button Content="Frame All" Click="FrameAll_Click" Tag="Scene" />
+            <Button Content="Reset View" Click="ResetView_Click" Tag="Scene" />
+            <Button Content="Rotate +15°" Click="Rotate_Click" Tag="Scene" />
+            <Button Content="Scale +" Click="ScaleUp_Click" Tag="Scene" />
+            <Button Content="Scale −" Click="ScaleDown_Click" Tag="Scene" />
+          </StackPanel>
+        </ScrollViewer>
       </Grid>
       <Border Grid.Row="1" Background="#171923" CornerRadius="12" ClipToBounds="True">
         <Grid ColumnDefinitions="*,250">
@@ -74,7 +83,7 @@
             <local:GlViewportControl x:Name="Viewport" Grid.Row="0" />
             <Border Grid.Row="1" Background="#202432" Padding="14,9">
               <Grid ColumnDefinitions="*,Auto">
-                <TextBlock Text="3D VIEWPORT  ·  ADD SHAPES  ·  LEFT-DRAG TO ORBIT  ·  SCROLL TO ZOOM"
+                <TextBlock Text="3D VIEWPORT  ·  ADD SHAPES  ·  LEFT-DRAG TO ORBIT  ·  CTRL-CLICK TO TOGGLE  ·  SHIFT-CLICK TO ADD  ·  SCROLL TO ZOOM"
                            Foreground="#AAB3C5" FontSize="10" VerticalAlignment="Center" />
                 <TextBlock Grid.Column="1" Text="OPENGL"
                            Foreground="#79C7A5" FontSize="10" VerticalAlignment="Center" />
@@ -96,14 +105,78 @@
                   <TextBox Text="{Binding SelectedObjectName, Mode=TwoWay}" Watermark="Object name" />
                   <Button Content="Rename Selected Object" Click="RenameObject_Click" />
                   <Separator Margin="0,6" />
+                  <TextBlock Text="CAD MESH EDITING" Foreground="#AAB3C5" FontSize="11" FontWeight="Bold" />
+                  <TextBlock Text="Enter zero-based triangle face or edge indices, separated by commas. Face selection is currently index-based." Foreground="#7E899D" FontSize="10" TextWrapping="Wrap" />
+                  <TextBox x:Name="CadFaceIndicesInput" Text="0" Watermark="Face indices: 0,1,2" />
+                  <TextBox x:Name="CadExtrudeDistanceInput" Text="1" Watermark="Extrusion distance" />
+                  <Button Content="Extrude Faces" Click="ExtrudeFaces_Click" />
+                  <TextBox x:Name="CadInsetAmountInput" Text="0.15" Watermark="Inset fraction (0–0.95)" />
+                  <Button Content="Inset Faces" Click="InsetFaces_Click" />
+                  <TextBox x:Name="CadEdgeIndicesInput" Text="0" Watermark="Edge indices: 0,1,2" />
+                  <TextBox x:Name="CadBevelWidthInput" Text="0.1" Watermark="Bevel fraction (0–0.45)" />
+                  <Button Content="Bevel Edges" Click="BevelEdges_Click" />
+                  <Separator Margin="0,6" />
+                  <TextBlock Text="BOOLEAN MODELLING" Foreground="#AAB3C5" FontSize="11" FontWeight="Bold" />
+                  <TextBlock Text="Select exactly two closed, consistently wound solid meshes. Operations use their world-space geometry." Foreground="#7E899D" FontSize="10" TextWrapping="Wrap" />
+                  <Button Content="Union (Combine)" Click="BooleanUnion_Click" />
+                  <Button Content="Subtract (A − B)" Click="BooleanSubtract_Click" />
+                  <Button Content="Intersect (Overlap)" Click="BooleanIntersect_Click" />
+                  <Separator Margin="0,6" />
+                  <TextBlock Text="VERTEX EDITING" Foreground="#AAB3C5" FontSize="11" FontWeight="Bold" />
+                  <TextBlock Text="Vertex indices refer to unique exact coordinate positions; duplicated triangle corners move together." Foreground="#7E899D" FontSize="10" TextWrapping="Wrap" />
+                  <TextBox x:Name="CadVertexIndicesInput" Text="0" Watermark="Vertex indices: 0,1,2" />
+                  <Grid ColumnDefinitions="*,*,*" ColumnSpacing="5">
+                    <TextBox x:Name="CadVertexOffsetXInput" Text="0" Watermark="ΔX" />
+                    <TextBox x:Name="CadVertexOffsetYInput" Grid.Column="1" Text="0" Watermark="ΔY" />
+                    <TextBox x:Name="CadVertexOffsetZInput" Grid.Column="2" Text="1" Watermark="ΔZ" />
+                  </Grid>
+                  <Button Content="Move Selected Vertices" Click="MoveVertices_Click" />
+                  <TextBox x:Name="CadVertexScaleInput" Text="1.1" Watermark="Scale factor" />
+                  <Button Content="Scale Selected Vertices" Click="ScaleVertices_Click" />
+                  <Separator Margin="0,6" />
+                  <TextBlock Text="MESH SMOOTHING" Foreground="#AAB3C5" FontSize="11" FontWeight="Bold" />
+                  <TextBlock Text="Uniform Laplacian smoothing preserves triangle connectivity. Boundary vertices are pinned by default." Foreground="#7E899D" FontSize="10" TextWrapping="Wrap" />
+                  <Grid ColumnDefinitions="*,*" ColumnSpacing="5">
+                    <TextBox x:Name="CadSmoothIterationsInput" Text="1" Watermark="Iterations (1–100)" />
+                    <TextBox x:Name="CadSmoothStrengthInput" Grid.Column="1" Text="0.25" Watermark="Strength (0–1)" />
+                  </Grid>
+                  <CheckBox x:Name="CadSmoothPreserveBoundaryCheckBox" Content="Preserve boundary vertices" IsChecked="True" />
+                  <Button Content="Smooth Selected Mesh" Click="SmoothMesh_Click" />
+                  <Separator Margin="0,6" />
+                  <TextBlock Text="SCENE GROUP" Foreground="#AAB3C5" FontSize="11" FontWeight="Bold" />
+                  <TextBox Text="{Binding GroupName, Mode=TwoWay}" Watermark="Group name" />
+                  <Button Content="Group Selected Objects" Click="CreateGroup_Click" />
+                  <Button Content="Select Group Members" Click="SelectGroupMembers_Click" />
+                  <Button Content="Duplicate Entire Group" Click="DuplicateGroup_Click" />
+                  <Button Content="Rename Selected Group" Click="RenameGroup_Click" />
+                  <Button Content="Ungroup Selection" Click="Ungroup_Click" />
+                  <Separator Margin="0,6" />
+                  <TextBlock Text="PARENT / CHILD HIERARCHY" Foreground="#AAB3C5" FontSize="11" FontWeight="Bold" />
+                  <TextBlock Text="Choose a parent for the selected object. Reparenting preserves its current world position and orientation." Foreground="#7E899D" FontSize="10" TextWrapping="Wrap" />
+                  <ComboBox x:Name="ParentObjectSelector" ItemsSource="{Binding ParentObjectNames}" SelectedItem="{Binding SelectedParentObjectName, Mode=TwoWay}" />
+                  <Button Content="Parent Selected Under This Object" Click="SetParent_Click" />
+                  <Button Content="Remove Parent (Keep World Transform)" Click="Unparent_Click" />
+                  <Button Content="Collapse / Expand Selected Branch" Click="ToggleHierarchyBranch_Click" />
+                  <Grid ColumnDefinitions="*,*" ColumnSpacing="6">
+                    <Button Content="Hide Group" Click="HideGroup_Click" />
+                    <Button Grid.Column="1" Content="Show Group" Click="ShowGroup_Click" />
+                  </Grid>
+                  <Grid ColumnDefinitions="*,*" ColumnSpacing="6">
+                    <Button Content="Lock Group" Click="LockGroup_Click" />
+                    <Button Grid.Column="1" Content="Unlock Group" Click="UnlockGroup_Click" />
+                  </Grid>
+                  <Separator Margin="0,6" />
                   <TextBlock Text="TRANSFORM INSPECTOR" Foreground="#AAB3C5" FontSize="11" FontWeight="Bold" />
-                  <TextBlock Text="Position · X / Y / Z" Foreground="#929DB2" FontSize="10" />
+                  <TextBlock Text="Transform coordinates" Foreground="#929DB2" FontSize="10" />
+                  <ComboBox ItemsSource="{Binding TransformSpaces}" SelectedItem="{Binding SelectedTransformSpace, Mode=TwoWay}" x:Name="InspectorTransformSpaceSelector" SelectionChanged="TransformSpace_SelectionChanged" />
+                  <TextBlock Text="World displays the resolved parent-composed transform. Local displays values relative to the object's parent. Work Plane converts world position to the active plane. Rotation is shown as Euler angles; scale is relative to the selected frame." Foreground="#7E899D" FontSize="10" TextWrapping="Wrap" />
+                  <TextBlock Text="Position · X / Y / Z (selected axes)" Foreground="#929DB2" FontSize="10" />
                   <Grid ColumnDefinitions="*,*,*" ColumnSpacing="5">
                     <TextBox Text="{Binding PositionX, Mode=TwoWay}" Watermark="X" />
                     <TextBox Grid.Column="1" Text="{Binding PositionY, Mode=TwoWay}" Watermark="Y" />
                     <TextBox Grid.Column="2" Text="{Binding PositionZ, Mode=TwoWay}" Watermark="Z" />
                   </Grid>
-                  <TextBlock Text="Rotation · degrees" Foreground="#929DB2" FontSize="10" />
+                  <TextBlock Text="Rotation · Euler degrees (object orientation)" Foreground="#929DB2" FontSize="10" />
                   <Grid ColumnDefinitions="*,*,*" ColumnSpacing="5">
                     <TextBox Text="{Binding RotationX, Mode=TwoWay}" Watermark="X°" />
                     <TextBox Grid.Column="1" Text="{Binding RotationY, Mode=TwoWay}" Watermark="Y°" />
@@ -115,7 +188,133 @@
                     <TextBox Grid.Column="1" Text="{Binding ScaleY, Mode=TwoWay}" Watermark="Y" />
                     <TextBox Grid.Column="2" Text="{Binding ScaleZ, Mode=TwoWay}" Watermark="Z" />
                   </Grid>
-                  <Button Content="Apply Transform" Click="ApplyTransform_Click" />
+                  <Button Content="Apply Transform to Object" Click="ApplyTransform_Click" />
+                  <Button Content="Apply Transform to Group" Click="ApplyGroupTransform_Click" />
+                  <Separator Margin="0,6" />
+                  <TextBlock Text="MATERIAL &amp; SURFACE" Foreground="#AAB3C5" FontSize="11" FontWeight="Bold" />
+                  <TextBlock Text="Base color uses normalized linear RGB values (0–1)." Foreground="#929DB2" FontSize="10" />
+                  <Grid ColumnDefinitions="*,*,*" ColumnSpacing="5">
+                    <TextBox Text="{Binding MaterialRed, Mode=TwoWay}" Watermark="Red" />
+                    <TextBox Grid.Column="1" Text="{Binding MaterialGreen, Mode=TwoWay}" Watermark="Green" />
+                    <TextBox Grid.Column="2" Text="{Binding MaterialBlue, Mode=TwoWay}" Watermark="Blue" />
+                  </Grid>
+                  <Grid ColumnDefinitions="*,*" ColumnSpacing="5">
+                    <TextBox Text="{Binding MaterialMetallic, Mode=TwoWay}" Watermark="Metallic (0–1)" />
+                    <TextBox Grid.Column="1" Text="{Binding MaterialRoughness, Mode=TwoWay}" Watermark="Roughness (0.04–1)" />
+                  </Grid>
+                  <Button x:Name="ApplyMaterialButton" Content="Apply Material to Selected Object" />
+
+                  <Separator Margin="0,6" />
+                  <TextBlock Text="PRECISION DIMENSIONS" Foreground="#AAB3C5" FontSize="11" FontWeight="Bold" />
+                  <TextBlock Text="Set exact local bounding dimensions for the active object" Foreground="#929DB2" FontSize="10" />
+                  <Grid ColumnDefinitions="*,*,*" ColumnSpacing="5">
+                    <TextBox Text="{Binding DimensionX, Mode=TwoWay}" Watermark="X" />
+                    <TextBox Grid.Column="1" Text="{Binding DimensionY, Mode=TwoWay}" Watermark="Y" />
+                    <TextBox Grid.Column="2" Text="{Binding DimensionZ, Mode=TwoWay}" Watermark="Z" />
+                  </Grid>
+                  <Button Content="Apply Exact Dimensions" Click="ApplyExactDimensions_Click" />
+                  <TextBlock Text="PRECISION BOUNDS ALIGNMENT" Foreground="#AAB3C5" FontSize="11" FontWeight="Bold" />
+                  <TextBlock Text="Select two root-level objects. The active object moves; the other selected object is the reference." Foreground="#7E899D" FontSize="10" TextWrapping="Wrap" />
+                  <ComboBox ItemsSource="{Binding EngineeringAxes}" SelectedItem="{Binding SelectedAlignmentAxis, Mode=TwoWay}" />
+                  <Grid ColumnDefinitions="*,*" ColumnSpacing="5">
+                    <ComboBox ItemsSource="{Binding BoundsAnchors}" SelectedItem="{Binding SelectedMovingAnchor, Mode=TwoWay}" />
+                    <ComboBox Grid.Column="1" ItemsSource="{Binding BoundsAnchors}" SelectedItem="{Binding SelectedReferenceAnchor, Mode=TwoWay}" />
+                  </Grid>
+                  <Button Content="Align Selected Bounds" Click="AlignSelectedBounds_Click" />
+                  <Button Content="Snap Selected Position to Grid" Click="SnapSelectedPosition_Click" />
+                  <Separator Margin="0,6" />
+                  <TextBlock Text="PRECISION SNAPPING" Foreground="#AAB3C5" FontSize="11" FontWeight="Bold" />
+                  <CheckBox Content="Snap move gizmo to grid" IsChecked="{Binding GridSnappingEnabled, Mode=TwoWay}" x:Name="GridSnapCheckBox" />
+                  <TextBlock Text="Grid increment (project scene units)" Foreground="#929DB2" FontSize="10" />
+                  <ComboBox ItemsSource="{Binding GridSnapIncrements}" SelectedItem="{Binding SelectedGridSnapIncrement, Mode=TwoWay}" x:Name="GridSnapIncrementSelector" />
+                  <TextBlock Text="Snapping affects move operations only; numeric transforms remain exact." Foreground="#7E899D" FontSize="10" TextWrapping="Wrap" />
+                  <Separator Margin="0,6" />
+                  <TextBlock Text="CONSTRUCTION PLANE" Foreground="#AAB3C5" FontSize="11" FontWeight="Bold" />
+                  <TextBlock Text="World-aligned work plane" Foreground="#929DB2" FontSize="10" />
+                  <ComboBox ItemsSource="{Binding ConstructionPlanes}" SelectedItem="{Binding SelectedConstructionPlane, Mode=TwoWay}" x:Name="ConstructionPlaneSelector" />
+                  <TextBlock Text="Plane offset (project scene units)" Foreground="#929DB2" FontSize="10" />
+                  <TextBox Text="{Binding ConstructionPlaneOffset, Mode=TwoWay}" Watermark="0" />
+                  <Button Content="Align Selection to Plane" Click="AlignSelectionToPlane_Click" />
+                  <TextBlock Text="Projects selected object origins onto XY, XZ or YZ while preserving the other two coordinates. Locked objects cannot be moved." Foreground="#7E899D" FontSize="10" TextWrapping="Wrap" />
+                  <Separator Margin="0,6" />
+                  <TextBlock Text="CUSTOM CONSTRUCTION PLANE" Foreground="#AAB3C5" FontSize="11" FontWeight="Bold" />
+                  <TextBlock Text="Origin X, Y, Z (project units)" Foreground="#929DB2" FontSize="10" />
+                  <Grid ColumnDefinitions="*,*,*" ColumnSpacing="4">
+                    <TextBox Grid.Column="0" Text="{Binding CustomPlaneOriginX, Mode=TwoWay}" Watermark="X" />
+                    <TextBox Grid.Column="1" Text="{Binding CustomPlaneOriginY, Mode=TwoWay}" Watermark="Y" />
+                    <TextBox Grid.Column="2" Text="{Binding CustomPlaneOriginZ, Mode=TwoWay}" Watermark="Z" />
+                  </Grid>
+                  <TextBlock Text="Normal X, Y, Z" Foreground="#929DB2" FontSize="10" />
+                  <Grid ColumnDefinitions="*,*,*" ColumnSpacing="4">
+                    <TextBox Grid.Column="0" Text="{Binding CustomPlaneNormalX, Mode=TwoWay}" Watermark="X" />
+                    <TextBox Grid.Column="1" Text="{Binding CustomPlaneNormalY, Mode=TwoWay}" Watermark="Y" />
+                    <TextBox Grid.Column="2" Text="{Binding CustomPlaneNormalZ, Mode=TwoWay}" Watermark="Z" />
+                  </Grid>
+                  <Button Content="Align Selection to Custom Plane" Click="AlignSelectionToCustomPlane_Click" />
+                  <TextBlock Text="The normal defines the plane orientation. A zero normal is invalid." Foreground="#7E899D" FontSize="10" TextWrapping="Wrap" />
+                  <Separator Margin="0,6" />
+                  <TextBlock Text="WORK-PLANE MANAGER" Foreground="#AAB3C5" FontSize="11" FontWeight="Bold" />
+                  <TextBlock Text="Name for new or renamed work plane" Foreground="#929DB2" FontSize="10" />
+                  <TextBox Text="{Binding WorkPlaneNameInput, Mode=TwoWay}" Watermark="Work Plane" />
+                  <Button Content="Create Work Plane from Custom Coordinates" Click="CreateWorkPlane_Click" />
+                  <TextBlock Text="Saved work planes" Foreground="#929DB2" FontSize="10" />
+                  <ComboBox ItemsSource="{Binding WorkPlaneNames}" SelectedItem="{Binding SelectedWorkPlaneName, Mode=TwoWay}" />
+                  <Button Content="Activate Selected Work Plane" Click="ActivateWorkPlane_Click" />
+                  <Button Content="Rename Selected Work Plane" Click="RenameWorkPlane_Click" />
+                  <Button Content="Toggle Selected Plane Visibility" Click="ToggleWorkPlaneVisibility_Click" />
+                  <Button Content="Delete Selected Work Plane" Click="DeleteWorkPlane_Click" />
+                  <TextBlock Text="The active visible work plane is shown in the viewport. Work planes, visibility and the active selection are saved in .jusu projects." Foreground="#7E899D" FontSize="10" TextWrapping="Wrap" />
+                  <Button Content="Click Viewport to Place Selection" Click="ToggleConstructionPlacement_Click" />
+                  <TextBlock Text="The viewport displays the active work-plane grid and a live placement crosshair. Move the pointer to preview the hit point; click to place the selected set with its first object origin at that point. Grid snapping is applied when enabled. Click the button again to exit placement mode." Foreground="#7E899D" FontSize="10" TextWrapping="Wrap" />
+                  <Separator Margin="0,6" />
+                  <TextBlock Text="POINT-BASED PLACEMENT" Foreground="#AAB3C5" FontSize="11" FontWeight="Bold" />
+                  <TextBlock Text="Target origin X, Y, Z (project units)" Foreground="#929DB2" FontSize="10" />
+                  <Grid ColumnDefinitions="*,*,*" ColumnSpacing="4">
+                    <TextBox Grid.Column="0" Text="{Binding PlacementX, Mode=TwoWay}" Watermark="X" />
+                    <TextBox Grid.Column="1" Text="{Binding PlacementY, Mode=TwoWay}" Watermark="Y" />
+                    <TextBox Grid.Column="2" Text="{Binding PlacementZ, Mode=TwoWay}" Watermark="Z" />
+                  </Grid>
+                  <Button Content="Place Selection at Coordinates" Click="PlaceSelectionAtCoordinates_Click" />
+                  <TextBlock Text="Moves the selected set so its first selected object's origin reaches the target; relative spacing is preserved." Foreground="#7E899D" FontSize="10" TextWrapping="Wrap" />
+                  <Separator Margin="0,6" />
+                  <TextBlock Text="MEASUREMENTS" Foreground="#AAB3C5" FontSize="11" FontWeight="Bold" />
+                  <TextBlock Text="Project scene unit (changing this converts the model without changing its physical size)" Foreground="#929DB2" FontSize="10" TextWrapping="Wrap" />
+                  <ComboBox ItemsSource="{Binding MeasurementUnits}" SelectedItem="{Binding SelectedSceneUnit, Mode=TwoWay}" SelectionChanged="SceneUnit_SelectionChanged" />
+                  <TextBlock Text="Measurement display unit" Foreground="#929DB2" FontSize="10" TextWrapping="Wrap" />
+                  <ComboBox ItemsSource="{Binding MeasurementUnits}"
+                            SelectedItem="{Binding SelectedMeasurementUnit, Mode=TwoWay}"
+                            SelectionChanged="MeasurementUnit_SelectionChanged" />
+                  <TextBlock Text="Bounding dimensions · X × Y × Z" Foreground="#929DB2" FontSize="10" />
+                  <TextBlock Text="{Binding MeasurementDimensions}" Foreground="#D5DBE7" FontWeight="SemiBold" />
+                  <TextBlock Text="Bounding-box centre · X, Y, Z" Foreground="#929DB2" FontSize="10" />
+                  <TextBlock Text="{Binding MeasurementCenter}" Foreground="#D5DBE7" />
+                  <TextBlock Text="Bounding-box diagonal" Foreground="#929DB2" FontSize="10" />
+                  <TextBlock Text="{Binding MeasurementDiagonal}" Foreground="#D5DBE7" />
+                  <TextBlock Text="Triangle surface area" Foreground="#929DB2" FontSize="10" />
+                  <TextBlock Text="{Binding MeasurementSurfaceArea}" Foreground="#D5DBE7" FontWeight="SemiBold" />
+                  <TextBlock Text="Enclosed volume" Foreground="#929DB2" FontSize="10" />
+                  <TextBlock Text="{Binding MeasurementEnclosedVolume}" Foreground="#D5DBE7" TextWrapping="Wrap" />
+                  <TextBlock Text="{Binding MeasurementSolidStatus}" Foreground="#7E899D" FontSize="10" TextWrapping="Wrap" />
+                  <Separator Margin="0,8" />
+                  <TextBlock Text="CANTILEVER BEAM ANALYSIS (SI UNITS)" Foreground="#AAB3C5" FontSize="11" FontWeight="Bold" />
+                  <TextBlock Text="Ideal fixed-free rectangular beam with a transverse tip load. Length/section in metres, load in newtons, modulus and yield strength in pascals." Foreground="#7E899D" FontSize="10" TextWrapping="Wrap" />
+                  <TextBox Text="{Binding BeamLengthMeters, Mode=TwoWay}" Watermark="Length (m)" />
+                  <TextBox Text="{Binding BeamWidthMeters, Mode=TwoWay}" Watermark="Width (m)" />
+                  <TextBox Text="{Binding BeamHeightMeters, Mode=TwoWay}" Watermark="Height (m)" />
+                  <TextBox Text="{Binding BeamYoungsModulusPascals, Mode=TwoWay}" Watermark="Young's modulus (Pa)" />
+                  <TextBox Text="{Binding BeamTipLoadNewtons, Mode=TwoWay}" Watermark="Tip load (N)" />
+                  <TextBox Text="{Binding BeamYieldStrengthPascals, Mode=TwoWay}" Watermark="Yield strength (Pa)" />
+                  <TextBox Text="{Binding BeamSafetyFactorTarget, Mode=TwoWay}" Watermark="Target safety factor" />
+                  <Button x:Name="RunBeamAnalysisButton" Content="Run Cantilever Analysis" />
+                  <TextBlock Text="{Binding BeamAnalysisResult}" Foreground="#D5DBE7" TextWrapping="Wrap" />
+                  <TextBlock Text="Analytical beam idealisation only; not 3D FEA, fatigue, buckling, joints, or design certification." Foreground="#E0B36D" FontSize="10" TextWrapping="Wrap" />
+                  <Separator Margin="0,6" />
+                  <TextBlock Text="TWO-POINT DISTANCE" Foreground="#AAB3C5" FontSize="11" FontWeight="Bold" />
+                  <Button x:Name="MeasureTwoPointsButton" Content="Measure Two Points" Click="MeasureTwoPoints_Click" />
+                  <TextBlock Text="{Binding PointMeasurementStatus}" Foreground="#929DB2" FontSize="10" TextWrapping="Wrap" />
+                  <TextBlock Text="{Binding PointToPointDistance}" Foreground="#D5DBE7" FontWeight="SemiBold" />
+                  <TextBlock Text="Mesh vertices" Foreground="#929DB2" FontSize="10" />
+                  <TextBlock Text="{Binding MeasurementVertexCount}" Foreground="#D5DBE7" />
                   <Separator Margin="0,6" />
                   <TextBlock Text="PRINT PROFILE" Foreground="#AAB3C5" FontSize="11" FontWeight="Bold" />
                   <TextBlock Text="Layer height (mm)" Foreground="#929DB2" FontSize="10" />
@@ -126,6 +325,12 @@
                   <TextBox Text="{Binding FilamentDiameter, Mode=TwoWay}" Watermark="1.75" />
                   <TextBlock Text="Infill density (%)" Foreground="#929DB2" FontSize="10" />
                   <TextBox Text="{Binding InfillDensity, Mode=TwoWay}" Watermark="15" />
+                  <TextBlock Text="Bottom solid layers" Foreground="#929DB2" FontSize="10" />
+                  <TextBox Text="{Binding BottomSolidLayers, Mode=TwoWay}" Watermark="3" />
+                  <TextBlock Text="Top solid layers" Foreground="#929DB2" FontSize="10" />
+                  <TextBox Text="{Binding TopSolidLayers, Mode=TwoWay}" Watermark="3" />
+                  <TextBlock Text="Infill pattern" Foreground="#929DB2" FontSize="10" />
+                  <ComboBox ItemsSource="{Binding InfillPatterns}" SelectedItem="{Binding SelectedInfillPattern, Mode=TwoWay}" />
                   <TextBlock Text="Print speed (mm/s)" Foreground="#929DB2" FontSize="10" />
                   <TextBox Text="{Binding PrintSpeed, Mode=TwoWay}" Watermark="45" />
                   <TextBlock Text="Travel speed (mm/s)" Foreground="#929DB2" FontSize="10" />

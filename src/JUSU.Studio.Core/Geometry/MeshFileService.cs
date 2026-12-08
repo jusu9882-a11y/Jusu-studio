@@ -5,25 +5,38 @@ using JUSU.Studio.Core.Scene;
 
 namespace JUSU.Studio.Core.Geometry;
 
-/// <summary>OBJ and STL mesh import/export. Imported geometry is triangulated.</summary>
+/// <summary>OBJ, STL, PLY, GLB and 3MF mesh interchange. Imported geometry is triangulated.</summary>
 public static class MeshFileService
 {
     private const int MaximumTriangles = 2_000_000;
+    private const long MaximumFileBytes = 256L * 1024 * 1024;
 
     public static async Task<IReadOnlyList<SceneObject>> ImportAsync(
         Stream source, string fileName, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(source);
+        ArgumentException.ThrowIfNullOrWhiteSpace(fileName);
+        if (!source.CanRead) throw new ArgumentException("The source stream must be readable.", nameof(source));
         var extension = Path.GetExtension(fileName).ToLowerInvariant();
         using var memory = new MemoryStream();
-        await source.CopyToAsync(memory, cancellationToken);
+        var buffer = new byte[81920];
+        while (true)
+        {
+            var read = await source.ReadAsync(buffer.AsMemory(), cancellationToken);
+            if (read == 0) break;
+            if (memory.Length + read > MaximumFileBytes)
+                throw new InvalidDataException("Mesh files larger than 256 MB are not supported.");
+            await memory.WriteAsync(buffer.AsMemory(0, read), cancellationToken);
+        }
         if (memory.Length == 0) throw new InvalidDataException("The mesh file is empty.");
-        if (memory.Length > 256L * 1024 * 1024) throw new InvalidDataException("Mesh files larger than 256 MB are not supported.");
         var bytes = memory.ToArray();
         return extension switch
         {
             ".obj" => ParseObj(bytes, Path.GetFileNameWithoutExtension(fileName)),
             ".stl" => [new Scene.SceneObject(Path.GetFileNameWithoutExtension(fileName), ParseStl(bytes))],
+            ".ply" => PlyFileService.Import(bytes, Path.GetFileNameWithoutExtension(fileName)),
+            ".glb" => GlbFileService.Import(bytes, Path.GetFileNameWithoutExtension(fileName)),
+            ".3mf" => ThreeMfFileService.Import(bytes, Path.GetFileNameWithoutExtension(fileName)),
             _ => throw new NotSupportedException($"Unsupported mesh format: {extension}")
         };
     }
@@ -33,6 +46,8 @@ public static class MeshFileService
     {
         ArgumentNullException.ThrowIfNull(destination);
         ArgumentNullException.ThrowIfNull(objects);
+        SceneHierarchyService.Validate(objects);
+        var worldMatrices = SceneHierarchyService.GetWorldMatrices(objects);
         await using var writer = new StreamWriter(destination, new UTF8Encoding(false), 65536, leaveOpen: true);
         writer.WriteLine("# JUSU Studio Wavefront OBJ");
         var offset = 1;
@@ -42,7 +57,7 @@ public static class MeshFileService
             writer.WriteLine($"o {SafeName(item.Name)}");
             foreach (var vertex in item.Mesh.Vertices)
             {
-                var p = Vector3.Transform(vertex, item.Transform.ToMatrix());
+                var p = Vector3.Transform(vertex, worldMatrices[item.Id]);
                 writer.WriteLine(string.Create(CultureInfo.InvariantCulture, $"v {p.X:R} {p.Y:R} {p.Z:R}"));
             }
             for (var i = 0; i < item.Mesh.Vertices.Count; i += 3)
@@ -55,6 +70,12 @@ public static class MeshFileService
     public static Task ExportGlbAsync(Stream destination, IReadOnlyList<SceneObject> objects, CancellationToken cancellationToken = default) =>
         GlbFileService.ExportAsync(destination, objects, cancellationToken);
 
+    public static Task ExportThreeMfAsync(Stream destination, IReadOnlyList<SceneObject> objects, CancellationToken cancellationToken = default) =>
+        ThreeMfFileService.ExportAsync(destination, objects, cancellationToken);
+
+    public static Task ExportPlyAsync(Stream destination, IReadOnlyList<SceneObject> objects, CancellationToken cancellationToken = default) =>
+        PlyFileService.ExportAsync(destination, objects, cancellationToken);
+
     public static async Task ExportStlAsync(Stream destination,
         IReadOnlyList<Scene.SceneObject> objects, CancellationToken cancellationToken = default)
     {
@@ -63,6 +84,8 @@ public static class MeshFileService
         var triangleCount = objects.Sum(item => item.Mesh.Vertices.Count / 3);
         if (triangleCount <= 0 || triangleCount > MaximumTriangles)
             throw new InvalidDataException("The scene has an invalid STL triangle count.");
+        SceneHierarchyService.Validate(objects);
+        var worldMatrices = SceneHierarchyService.GetWorldMatrices(objects);
         using var writer = new BinaryWriter(destination, Encoding.ASCII, leaveOpen: true);
         var header = new byte[80];
         Encoding.ASCII.GetBytes("JUSU Studio binary STL").CopyTo(header, 0);
@@ -71,7 +94,7 @@ public static class MeshFileService
         foreach (var item in objects)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var matrix = item.Transform.ToMatrix();
+            var matrix = worldMatrices[item.Id];
             var vertices = item.Mesh.Vertices;
             for (var i = 0; i < vertices.Count; i += 3)
             {

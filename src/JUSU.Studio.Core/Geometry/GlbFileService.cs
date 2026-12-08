@@ -185,6 +185,8 @@ public static class GlbFileService
         ArgumentNullException.ThrowIfNull(destination);
         ArgumentNullException.ThrowIfNull(objects);
         if (objects.Count == 0) throw new InvalidDataException("There are no scene objects to export.");
+        SceneHierarchyService.Validate(objects);
+        var worldMatrices = SceneHierarchyService.GetWorldMatrices(objects);
         var binary = new MemoryStream();
         var records = new List<MeshRecord>();
         using (var writer = new BinaryWriter(binary, Encoding.UTF8, leaveOpen: true))
@@ -192,7 +194,7 @@ public static class GlbFileService
             foreach (var item in objects)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                var vertices = item.Mesh.Vertices.Select(vertex => Vector3.Transform(vertex, item.Transform.ToMatrix())).ToArray();
+                var vertices = item.Mesh.Vertices.Select(vertex => Vector3.Transform(vertex, worldMatrices[item.Id])).ToArray();
                 if (vertices.Length == 0 || vertices.Length % 3 != 0)
                     throw new InvalidDataException("A scene mesh contains invalid triangle data.");
                 Align4(writer);

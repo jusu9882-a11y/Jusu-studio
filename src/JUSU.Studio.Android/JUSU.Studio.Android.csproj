@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0-android34.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>JUSU.Studio.Android</RootNamespace>
+    <ApplicationTitle>JUSU Studio</ApplicationTitle>
+    <ApplicationId>dev.jusu.studio</ApplicationId>
+    <ApplicationVersion>1</ApplicationVersion>
+    <ApplicationDisplayVersion>0.1.0-preview</ApplicationDisplayVersion>
+    <SupportedOSPlatformVersion>23.0</SupportedOSPlatformVersion>
+    <AndroidTargetSdkVersion>34</AndroidTargetSdkVersion>
+    <AndroidPackageFormat>apk</AndroidPackageFormat>
+    <AndroidManifest>Platforms/Android/AndroidManifest.xml</AndroidManifest>
+    <AvaloniaUseCompiledBindingsByDefault>false</AvaloniaUseCompiledBindingsByDefault>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Avalonia" Version="11.3.9" />
+    <PackageReference Include="Avalonia.Android" Version="11.3.9" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="11.3.9" />
+    <PackageReference Include="Avalonia.Fonts.Inter" Version="11.3.9" />
+    <ProjectReference Include="../JUSU.Studio.Core/JUSU.Studio.Core.csproj" />
+    <ProjectReference Include="../JUSU.Studio.Slicer/JUSU.Studio.Slicer.csproj" />
+  </ItemGroup>
+</Project>

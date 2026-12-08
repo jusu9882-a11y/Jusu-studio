@@ -2,16 +2,26 @@ using System.Globalization;
 using System.Numerics;
 using System.Text;
 using JUSU.Studio.Core.Scene;
+using JUSU.Studio.Core.Geometry;
 
 namespace JUSU.Studio.Slicer.Slicing;
 
 /// <summary>Basic FDM print profile. The first engine supports one perimeter and rectilinear infill.</summary>
+public enum InfillPattern
+{
+    Lines,
+    Grid
+}
+
 public sealed record PrintProfile
 {
     public float LayerHeight { get; init; } = 0.2f;
     public float NozzleDiameter { get; init; } = 0.4f;
     public float FilamentDiameter { get; init; } = 1.75f;
     public float InfillDensity { get; init; } = 0.15f;
+    public int BottomSolidLayers { get; init; } = 3;
+    public int TopSolidLayers { get; init; } = 3;
+    public InfillPattern InfillPattern { get; init; } = InfillPattern.Lines;
     public float PrintSpeed { get; init; } = 45f;
     public float TravelSpeed { get; init; } = 150f;
     public float BedWidth { get; init; } = 220f;
@@ -29,6 +39,12 @@ public sealed record PrintProfile
             throw new ArgumentOutOfRangeException(nameof(FilamentDiameter));
         if (!float.IsFinite(InfillDensity) || InfillDensity < 0f || InfillDensity > 1f)
             throw new ArgumentOutOfRangeException(nameof(InfillDensity));
+        if (BottomSolidLayers is < 0 or > 20)
+            throw new ArgumentOutOfRangeException(nameof(BottomSolidLayers), "Bottom solid layers must be between 0 and 20.");
+        if (TopSolidLayers is < 0 or > 20)
+            throw new ArgumentOutOfRangeException(nameof(TopSolidLayers), "Top solid layers must be between 0 and 20.");
+        if (!Enum.IsDefined(InfillPattern))
+            throw new ArgumentOutOfRangeException(nameof(InfillPattern));
         if (!float.IsFinite(PrintSpeed) || PrintSpeed < 1f || PrintSpeed > 300f)
             throw new ArgumentOutOfRangeException(nameof(PrintSpeed));
         if (!float.IsFinite(TravelSpeed) || TravelSpeed < 1f || TravelSpeed > 500f)
@@ -40,7 +56,7 @@ public sealed record PrintProfile
     }
 }
 
-public sealed record SlicePath(IReadOnlyList<Vector2> Points, bool Closed, bool IsInfill);
+public sealed record SlicePath(IReadOnlyList<Vector2> Points, bool Closed, bool IsInfill, bool IsSolidSkin = false);
 public sealed record SliceLayer(int Index, float Height, IReadOnlyList<SlicePath> Paths);
 public sealed record SliceResult(
     IReadOnlyList<SliceLayer> Layers,
@@ -70,20 +86,37 @@ public static class SlicerEngine
     public static SliceResult Slice(
         IReadOnlyList<SceneObject> objects,
         PrintProfile? profile = null,
+        CancellationToken cancellationToken = default) =>
+        Slice(objects, profile, MeasurementUnit.Millimeter, cancellationToken);
+
+    public static SliceResult Slice(
+        IReadOnlyList<SceneObject> objects,
+        PrintProfile? profile,
+        MeasurementUnit sceneUnit,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(objects);
         profile ??= new PrintProfile();
         profile.Validate();
+        if (!Enum.IsDefined(sceneUnit)) throw new ArgumentOutOfRangeException(nameof(sceneUnit));
+        var sceneToMillimeters = MeasurementService.Convert(1f, sceneUnit, MeasurementUnit.Millimeter);
         if (objects.Count == 0) throw new InvalidOperationException("Add or import a mesh before slicing.");
 
+        SceneHierarchyService.Validate(objects);
+        // Hidden state is inherited through the scene tree; hidden parent branches are excluded.
+        var hiddenIds = SceneHierarchyService.GetEffectivelyHiddenIds(objects);
+        var printableObjects = objects.Where(item => !hiddenIds.Contains(item.Id)).ToArray();
+        if (printableObjects.Length == 0)
+            throw new InvalidOperationException("There are no visible objects to slice. Show at least one object first.");
+        var worldMatrices = SceneHierarchyService.GetWorldMatrices(objects);
+
         var triangles = new List<Vector3>();
-        foreach (var item in objects)
+        foreach (var item in printableObjects)
         {
-            var matrix = item.Transform.ToMatrix();
+            var matrix = worldMatrices[item.Id];
             foreach (var vertex in item.Mesh.Vertices)
             {
-                var transformed = Vector3.Transform(vertex, matrix);
+                var transformed = Vector3.Transform(vertex, matrix) * sceneToMillimeters;
                 if (!float.IsFinite(transformed.X) || !float.IsFinite(transformed.Y) || !float.IsFinite(transformed.Z))
                     throw new InvalidDataException($"Object '{item.Name}' contains non-finite geometry.");
                 triangles.Add(transformed);
@@ -143,12 +176,20 @@ public static class SlicerEngine
                 estimatedSeconds += length / profile.PrintSpeed;
             }
 
-            if (profile.InfillDensity > 0)
+            var isSolidSkinLayer = layerIndex < profile.BottomSolidLayers ||
+                                   layerIndex >= layerCount - profile.TopSolidLayers;
+            if (isSolidSkinLayer || profile.InfillDensity > 0)
             {
-                var infill = BuildInfill(contours, infillSpacing, layerIndex % 2 == 0 ? MathF.PI / 4f : -MathF.PI / 4f);
+                var layerAngle = layerIndex % 2 == 0 ? MathF.PI / 4f : -MathF.PI / 4f;
+                var infillSpacingForPattern = isSolidSkinLayer
+                    ? profile.NozzleDiameter * 0.9f
+                    : profile.InfillPattern == InfillPattern.Grid ? infillSpacing * 2f : infillSpacing;
+                var infill = BuildInfill(contours, infillSpacingForPattern, layerAngle);
+                if (!isSolidSkinLayer && profile.InfillPattern == InfillPattern.Grid)
+                    infill.AddRange(BuildInfill(contours, infillSpacingForPattern, layerAngle + MathF.PI / 2f));
                 foreach (var line in infill)
                 {
-                    paths.Add(new SlicePath(line, false, true));
+                    paths.Add(new SlicePath(line, false, true, isSolidSkinLayer));
                     var length = Vector2.Distance(line[0], line[1]);
                     filamentLength += length * extrusionPerMillimetre;
                     estimatedSeconds += length / profile.PrintSpeed;
