@@ -19,6 +19,8 @@ public sealed record PrintProfile
     public float NozzleDiameter { get; init; } = 0.4f;
     public float FilamentDiameter { get; init; } = 1.75f;
     public float InfillDensity { get; init; } = 0.15f;
+    public int BottomSolidLayers { get; init; } = 3;
+    public int TopSolidLayers { get; init; } = 3;
     public InfillPattern InfillPattern { get; init; } = InfillPattern.Lines;
     public float PrintSpeed { get; init; } = 45f;
     public float TravelSpeed { get; init; } = 150f;
@@ -37,6 +39,10 @@ public sealed record PrintProfile
             throw new ArgumentOutOfRangeException(nameof(FilamentDiameter));
         if (!float.IsFinite(InfillDensity) || InfillDensity < 0f || InfillDensity > 1f)
             throw new ArgumentOutOfRangeException(nameof(InfillDensity));
+        if (BottomSolidLayers is < 0 or > 20)
+            throw new ArgumentOutOfRangeException(nameof(BottomSolidLayers), "Bottom solid layers must be between 0 and 20.");
+        if (TopSolidLayers is < 0 or > 20)
+            throw new ArgumentOutOfRangeException(nameof(TopSolidLayers), "Top solid layers must be between 0 and 20.");
         if (!Enum.IsDefined(InfillPattern))
             throw new ArgumentOutOfRangeException(nameof(InfillPattern));
         if (!float.IsFinite(PrintSpeed) || PrintSpeed < 1f || PrintSpeed > 300f)
@@ -170,14 +176,16 @@ public static class SlicerEngine
                 estimatedSeconds += length / profile.PrintSpeed;
             }
 
-            if (profile.InfillDensity > 0)
+            var isSolidSkinLayer = layerIndex < profile.BottomSolidLayers ||
+                                   layerIndex >= layerCount - profile.TopSolidLayers;
+            if (isSolidSkinLayer || profile.InfillDensity > 0)
             {
                 var layerAngle = layerIndex % 2 == 0 ? MathF.PI / 4f : -MathF.PI / 4f;
-                var infillSpacingForPattern = profile.InfillPattern == InfillPattern.Grid
-                    ? infillSpacing * 2f
-                    : infillSpacing;
+                var infillSpacingForPattern = isSolidSkinLayer
+                    ? profile.NozzleDiameter * 0.9f
+                    : profile.InfillPattern == InfillPattern.Grid ? infillSpacing * 2f : infillSpacing;
                 var infill = BuildInfill(contours, infillSpacingForPattern, layerAngle);
-                if (profile.InfillPattern == InfillPattern.Grid)
+                if (!isSolidSkinLayer && profile.InfillPattern == InfillPattern.Grid)
                     infill.AddRange(BuildInfill(contours, infillSpacingForPattern, layerAngle + MathF.PI / 2f));
                 foreach (var line in infill)
                 {
