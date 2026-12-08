@@ -22,6 +22,7 @@ Active development on a modular .NET 8+ and Avalonia architecture. Implemented f
 - Triangle-face extrusion for consistently oriented coplanar face selections, including side-wall generation.
 - Triangle-face inset with inner caps and border geometry.
 - Manifold edge bevel/chamfer with generated transition strips.
+- Vertex-level move and scale operations using unique exact coordinate positions; duplicated triangle corners at the same position are edited together.
 - CAD mesh editing controls in the object inspector; operations are undoable and respect inherited object locking.
 
 - BSP-based Boolean Union, Subtract, and Intersect for two selected closed triangle solids. Operations use world-space transforms, replace the first selected object, consume the second, and are undoable.
