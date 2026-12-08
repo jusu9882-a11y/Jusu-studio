@@ -13,9 +13,9 @@ namespace JUSU.Studio.App.Views;
 public partial class MainWindow : Window
 {
     private bool _refreshingSceneUi;
-    private static readonly FilePickerFileType MeshImportFileType = new("3D Mesh (OBJ/STL/GLB)")
+    private static readonly FilePickerFileType MeshImportFileType = new("3D Mesh (OBJ/STL/PLY/GLB)")
     {
-        Patterns = ["*.obj", "*.stl", "*.glb"]
+        Patterns = ["*.obj", "*.stl", "*.ply", "*.glb"]
     };
     private static readonly FilePickerFileType ObjExportFileType = new("Wavefront OBJ")
     {
@@ -28,6 +28,10 @@ public partial class MainWindow : Window
     private static readonly FilePickerFileType GlbExportFileType = new("glTF Binary")
     {
         Patterns = ["*.glb"]
+    };
+    private static readonly FilePickerFileType PlyExportFileType = new("Stanford PLY (ASCII)")
+    {
+        Patterns = ["*.ply"]
     };
     private static readonly FilePickerFileType GCodeFileType = new("G-code")
     {
@@ -845,6 +849,7 @@ public partial class MainWindow : Window
     private async void ExportObj_Click(object? sender, RoutedEventArgs e) => await ExportMeshAsync(ObjExportFileType, true);
     private async void ExportStl_Click(object? sender, RoutedEventArgs e) => await ExportMeshAsync(StlExportFileType, false);
     private async void ExportGlb_Click(object? sender, RoutedEventArgs e) => await ExportGlbAsync();
+    private async void ExportPly_Click(object? sender, RoutedEventArgs e) => await ExportPlyAsync();
     private async void SliceGCode_Click(object? sender, RoutedEventArgs e) => await SliceGCodeAsync();
 
     private void PreviewSlice_Click(object? sender, RoutedEventArgs e)
@@ -944,6 +949,27 @@ public partial class MainWindow : Window
             if (file is null) return;
             await using var stream = await file.OpenWriteAsync();
             await Viewport.ExportGlbAsync(stream);
+            if (DataContext is MainWindowViewModel vm) vm.ProjectStatus = $"Exported: {file.Name}";
+        }
+        catch (Exception ex)
+        {
+            if (DataContext is MainWindowViewModel vm) vm.ProjectStatus = $"Export failed: {ex.Message}";
+        }
+    }
+
+    private async Task ExportPlyAsync()
+    {
+        try
+        {
+            var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+            {
+                Title = "Export Stanford PLY",
+                SuggestedFileName = "Scene.ply",
+                FileTypeChoices = [PlyExportFileType]
+            });
+            if (file is null) return;
+            await using var stream = await file.OpenWriteAsync();
+            await Viewport.ExportPlyAsync(stream);
             if (DataContext is MainWindowViewModel vm) vm.ProjectStatus = $"Exported: {file.Name}";
         }
         catch (Exception ex)
