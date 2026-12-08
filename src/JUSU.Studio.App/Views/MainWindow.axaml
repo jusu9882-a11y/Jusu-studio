@@ -321,6 +321,10 @@
                   <TextBox Text="{Binding FilamentDiameter, Mode=TwoWay}" Watermark="1.75" />
                   <TextBlock Text="Infill density (%)" Foreground="#929DB2" FontSize="10" />
                   <TextBox Text="{Binding InfillDensity, Mode=TwoWay}" Watermark="15" />
+                  <TextBlock Text="Bottom solid layers" Foreground="#929DB2" FontSize="10" />
+                  <TextBox Text="{Binding BottomSolidLayers, Mode=TwoWay}" Watermark="3" />
+                  <TextBlock Text="Top solid layers" Foreground="#929DB2" FontSize="10" />
+                  <TextBox Text="{Binding TopSolidLayers, Mode=TwoWay}" Watermark="3" />
                   <TextBlock Text="Infill pattern" Foreground="#929DB2" FontSize="10" />
                   <ComboBox ItemsSource="{Binding InfillPatterns}" SelectedItem="{Binding SelectedInfillPattern, Mode=TwoWay}" />
                   <TextBlock Text="Print speed (mm/s)" Foreground="#929DB2" FontSize="10" />
