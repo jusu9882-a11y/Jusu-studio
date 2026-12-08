@@ -31,26 +31,10 @@ jobs:
       - name: Run tests
         run: dotnet test JUSU.Studio.sln --configuration Release --no-build --no-restore
 
-  package:
-    name: Package ${{ matrix.rid }}
+  package-windows:
+    name: Windows x64 package
     needs: test
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - os: windows-latest
-            rid: win-x64
-            archive: zip
-          - os: ubuntu-latest
-            rid: linux-x64
-            archive: tar.gz
-          - os: macos-latest
-            rid: osx-arm64
-            archive: tar.gz
-          - os: macos-15-intel
-            rid: osx-x64
-            archive: tar.gz
-    runs-on: ${{ matrix.os }}
+    runs-on: windows-latest
     steps:
       - name: Check out source
         uses: actions/checkout@v4
@@ -68,42 +52,39 @@ jobs:
             version="0.1.0-preview.${GITHUB_RUN_NUMBER}"
           fi
           echo "value=$version" >> "$GITHUB_OUTPUT"
-      - name: Publish self-contained application
-        run: dotnet publish src/JUSU.Studio.App/JUSU.Studio.App.csproj --configuration Release --runtime ${{ matrix.rid }} --self-contained true -p:Version=${{ steps.version.outputs.value }} --output publish
-      - name: Verify published application entry point
-        if: runner.os == 'Windows'
+      - name: Publish self-contained Windows application
+        run: dotnet publish src/JUSU.Studio.App/JUSU.Studio.App.csproj --configuration Release --runtime win-x64 --self-contained true -p:Version=${{ steps.version.outputs.value }} --output publish
+      - name: Verify application executable and dependencies
         shell: pwsh
-        run: if (-not (Test-Path "publish/JUSU.Studio.App.exe")) { throw "Windows application executable was not produced." }
-      - name: Verify published application entry point
-        if: runner.os != 'Windows'
-        shell: bash
-        run: test -x publish/JUSU.Studio.App
+        run: |
+          if (-not (Test-Path "publish/JUSU.Studio.App.exe")) { throw "JUSU.Studio.App.exe was not produced." }
+          if (-not (Get-ChildItem publish -Filter "*.dll" -File)) { throw "Published .NET application dependencies are missing." }
       - name: Add release documentation
-        shell: bash
-        run: |
-          cp README.md publish/
-          cp CHANGELOG.md publish/
-      - name: Create Windows archive
-        if: matrix.archive == 'zip'
         shell: pwsh
-        run: Compress-Archive -Path publish/* -DestinationPath "JUSU-Studio-${{ steps.version.outputs.value }}-${{ matrix.rid }}.zip"
-      - name: Create Unix archive
-        if: matrix.archive == 'tar.gz'
-        shell: bash
-        run: tar -czf "JUSU-Studio-${{ steps.version.outputs.value }}-${{ matrix.rid }}.tar.gz" -C publish .
-      - name: Generate archive checksum
-        shell: bash
         run: |
-          if [[ "${{ matrix.archive }}" == "zip" ]]; then
-            sha256sum "JUSU-Studio-${{ steps.version.outputs.value }}-${{ matrix.rid }}.zip" > "JUSU-Studio-${{ steps.version.outputs.value }}-${{ matrix.rid }}.zip.sha256"
-          else
-            sha256sum "JUSU-Studio-${{ steps.version.outputs.value }}-${{ matrix.rid }}.tar.gz" > "JUSU-Studio-${{ steps.version.outputs.value }}-${{ matrix.rid }}.tar.gz.sha256"
-          fi
-      - name: Upload package artifact
+          Copy-Item README.md publish/
+          Copy-Item CHANGELOG.md publish/
+      - name: Create Windows ZIP
+        shell: pwsh
+        run: Compress-Archive -Path publish/* -DestinationPath "JUSU-Studio-${{ steps.version.outputs.value }}-win-x64.zip"
+      - name: Verify ZIP archive
+        shell: pwsh
+        run: |
+          $archive = "JUSU-Studio-${{ steps.version.outputs.value }}-win-x64.zip"
+          if (-not (Test-Path $archive)) { throw "Package archive was not created." }
+          if ((Get-Item $archive).Length -le 0) { throw "Package archive is empty." }
+      - name: Generate SHA-256 checksum
+        shell: pwsh
+        run: |
+          $archive = "JUSU-Studio-${{ steps.version.outputs.value }}-win-x64.zip"
+          $hash = (Get-FileHash $archive -Algorithm SHA256).Hash.ToLower()
+          "$hash  $archive" | Out-File -Encoding ascii "$archive.sha256"
+      - name: Upload Windows package
         uses: actions/upload-artifact@v4
         with:
-          name: JUSU-Studio-${{ steps.version.outputs.value }}-${{ matrix.rid }}
+          name: JUSU-Studio-${{ steps.version.outputs.value }}-win-x64
           path: |
-            JUSU-Studio-${{ steps.version.outputs.value }}-${{ matrix.rid }}.*
+            JUSU-Studio-${{ steps.version.outputs.value }}-win-x64.zip
+            JUSU-Studio-${{ steps.version.outputs.value }}-win-x64.zip.sha256
           if-no-files-found: error
           retention-days: 30
