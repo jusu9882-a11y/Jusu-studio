@@ -530,6 +530,10 @@ public sealed class GlViewportControl : OpenGlControlBase
     protected override void OnOpenGlRender(GlInterface gl, int fb)
     {
         if (_gl is null) return;
+
+        // Render into Avalonia's composition framebuffer, not the default framebuffer.
+        _gl.BindFramebuffer(FramebufferTarget.Framebuffer, (uint)fb);
+
         var width = Math.Max(1, (int)Bounds.Width);
         var height = Math.Max(1, (int)Bounds.Height);
 
