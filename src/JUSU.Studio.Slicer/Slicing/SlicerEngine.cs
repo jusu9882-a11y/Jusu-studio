@@ -98,8 +98,8 @@ public static class SlicerEngine
 
         SceneHierarchyService.Validate(objects);
         // Hidden state is inherited through the scene tree; hidden parent branches are excluded.
-        var printableObjects = objects
-            .Where(item => !SceneHierarchyService.IsEffectivelyHidden(objects, item.Id)).ToArray();
+        var hiddenIds = SceneHierarchyService.GetEffectivelyHiddenIds(objects);
+        var printableObjects = objects.Where(item => !hiddenIds.Contains(item.Id)).ToArray();
         if (printableObjects.Length == 0)
             throw new InvalidOperationException("There are no visible objects to slice. Show at least one object first.");
         var worldMatrices = SceneHierarchyService.GetWorldMatrices(objects);
