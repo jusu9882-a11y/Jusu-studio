@@ -1185,17 +1185,22 @@ public sealed class GlViewportControl : OpenGlControlBase
         if (!HasSelection) return "Select one or more objects to delete.";
         var targets = GetGizmoTargetIndices();
         if (targets.Length == 0) return "There are no valid objects selected.";
-        if (targets.Any(index => _sceneObjects[index].IsLocked))
-            return "Deletion blocked: unlock every selected object and every member of its group first.";
+        var targetIds = targets.Select(index => _sceneObjects[index].Id).ToHashSet();
+        foreach (var targetId in targetIds.ToArray())
+            targetIds.UnionWith(SceneHierarchyService.GetDescendantIds(_sceneObjects, targetId));
+        var deleteIndices = _sceneObjects.Select((item, index) => (item, index))
+            .Where(pair => targetIds.Contains(pair.item.Id)).Select(pair => pair.index).ToArray();
+        if (deleteIndices.Any(index => SceneHierarchyService.IsEffectivelyLocked(_sceneObjects, _sceneObjects[index].Id)))
+            return "Deletion blocked: unlock every selected object and its parent hierarchy first.";
 
         SaveUndoState();
-        foreach (var index in targets.OrderByDescending(index => index))
+        foreach (var index in deleteIndices.OrderByDescending(index => index))
             _sceneObjects.RemoveAt(index);
-        _selectedObjectIndex = _sceneObjects.Count == 0 ? -1 : Math.Min(targets.Min(), _sceneObjects.Count - 1);
+        _selectedObjectIndex = _sceneObjects.Count == 0 ? -1 : Math.Min(deleteIndices.Min(), _sceneObjects.Count - 1);
         _selectedObjectIndices.Clear();
         if (_selectedObjectIndex >= 0) _selectedObjectIndices.Add(_selectedObjectIndex);
         RebuildSceneMesh();
-        return $"Deleted {targets.Length} object(s).";
+        return $"Deleted {deleteIndices.Length} object(s), including all descendants.";
     }
 
     public string DuplicateSelected()
@@ -1204,8 +1209,8 @@ public sealed class GlViewportControl : OpenGlControlBase
 
         var targets = GetGizmoTargetIndices();
         if (targets.Length == 0) return "There are no valid objects selected.";
-        if (targets.Any(index => _sceneObjects[index].IsLocked))
-            return "Duplication blocked: unlock every selected object and every member of its group first.";
+        if (targets.Any(index => SceneHierarchyService.IsEffectivelyLocked(_sceneObjects, _sceneObjects[index].Id)))
+            return "Duplication blocked: unlock every selected object and its parent hierarchy first.";
         if (_sceneObjects.Count + targets.Length > 1000)
             return "Duplication blocked: a scene can contain at most 1,000 objects.";
 
@@ -1218,21 +1223,23 @@ public sealed class GlViewportControl : OpenGlControlBase
         }
 
         SaveUndoState();
-        var duplicates = new List<SceneObject>(targets.Length);
-        foreach (var index in targets)
-        {
-            var source = _sceneObjects[index];
-            duplicates.Add(new SceneObject(CreateUniqueCopyName(source.Name), source.Mesh)
+        var sourceItems = targets.Select(index => _sceneObjects[index]).ToArray();
+        var duplicateBySource = sourceItems.ToDictionary(source => source.Id, source =>
+            new SceneObject(CreateUniqueCopyName(source.Name), source.Mesh)
             {
                 GroupName = source.GroupName is { } groupName ? groupCopies[groupName] : null,
                 IsHidden = source.IsHidden,
                 IsLocked = false,
-                Transform = source.Transform with
-                {
-                    Position = source.Transform.Position + new Vector3(0.5f, 0, 0)
-                }
+                Transform = source.Transform with { Position = source.Transform.Position + new Vector3(0.5f, 0, 0) }
             });
+        foreach (var source in sourceItems)
+        {
+            var duplicate = duplicateBySource[source.Id];
+            duplicate.ParentId = source.ParentId is { } parentId && duplicateBySource.TryGetValue(parentId, out var copiedParent)
+                ? copiedParent.Id
+                : source.ParentId;
         }
+        var duplicates = sourceItems.Select(source => duplicateBySource[source.Id]).ToList();
 
         var firstDuplicateIndex = _sceneObjects.Count;
         _sceneObjects.AddRange(duplicates);
@@ -1451,7 +1458,7 @@ public sealed class GlViewportControl : OpenGlControlBase
 
         foreach (var item in _sceneObjects)
         {
-            if (item.IsHidden) continue;
+            if (SceneHierarchyService.IsEffectivelyHidden(_sceneObjects, item.Id)) continue;
 
             var matrix = worldMatrices[item.Id];
             var vertices = item.Mesh.Vertices;
@@ -1506,7 +1513,7 @@ public sealed class GlViewportControl : OpenGlControlBase
         var bestDistance = 34d * 34d;
         for (var i = 0; i < _sceneObjects.Count; i++)
         {
-            if (_sceneObjects[i].IsHidden || _sceneObjects[i].IsLocked) continue;
+            if (SceneHierarchyService.IsEffectivelyHidden(_sceneObjects, _sceneObjects[i].Id) || SceneHierarchyService.IsEffectivelyLocked(_sceneObjects, _sceneObjects[i].Id)) continue;
             var position = SceneHierarchyService.GetWorldPosition(_sceneObjects, _sceneObjects[i].Id) - _camera.Target;
             var cy = MathF.Cos(_camera.Yaw);
             var sy = MathF.Sin(_camera.Yaw);
@@ -1677,7 +1684,7 @@ public sealed class GlViewportControl : OpenGlControlBase
     {
         if (!HasSelection) return -1;
         var targets = GetGizmoTargetIndices();
-        if (targets.Length == 0 || targets.Any(index => _sceneObjects[index].IsLocked)) return -1;
+        if (targets.Length == 0 || targets.Any(index => SceneHierarchyService.IsEffectivelyLocked(_sceneObjects, _sceneObjects[index].Id))) return -1;
         var selectedTransform = SceneHierarchyService.GetWorldTransform(_sceneObjects, _sceneObjects[_selectedObjectIndex].Id);
         var origin = selectedTransform.Position;
         var projectedOrigin = ProjectToScreen(origin);
