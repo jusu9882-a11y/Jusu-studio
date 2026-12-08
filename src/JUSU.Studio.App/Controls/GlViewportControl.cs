@@ -227,7 +227,8 @@ public sealed class GlViewportControl : OpenGlControlBase
             Transform = item.Transform,
             GroupName = item.GroupName,
             IsHidden = item.IsHidden,
-            IsLocked = item.IsLocked
+            IsLocked = item.IsLocked,
+            Material = item.Material
         }).ToList();
         try
         {
@@ -1185,7 +1186,7 @@ public sealed class GlViewportControl : OpenGlControlBase
             throw new ArgumentOutOfRangeException(nameof(transform), "Transform values must be finite and scale must be greater than 0 and no more than 20.");
         var preview = _sceneObjects.Select(item => new SceneObject(item.Name, item.Mesh, item.Id)
         {
-            ParentId = item.ParentId, Transform = item.Transform
+            ParentId = item.ParentId, Transform = item.Transform, Material = item.Material
         }).ToList();
         SceneHierarchyService.SetWorldTransform(preview, _sceneObjects[_selectedObjectIndex].Id, transform);
         SaveUndoState();
@@ -1324,6 +1325,7 @@ public sealed class GlViewportControl : OpenGlControlBase
                 GroupName = source.GroupName is { } groupName ? groupCopies[groupName] : null,
                 IsHidden = source.IsHidden,
                 IsLocked = false,
+                Material = source.Material,
                 Transform = source.ParentId is { } parentId && copiedSourceIds.Contains(parentId)
                     ? source.Transform
                     : source.Transform with { Position = source.Transform.Position + new Vector3(0.5f, 0, 0) }
@@ -1369,6 +1371,7 @@ public sealed class GlViewportControl : OpenGlControlBase
                 GroupName = duplicateGroupName,
                 IsHidden = source.IsHidden,
                 IsLocked = false,
+                Material = source.Material,
                 Transform = source.ParentId is { } parentId && copiedSourceIds.Contains(parentId)
                     ? source.Transform
                     : source.Transform with { Position = source.Transform.Position + new Vector3(0.5f, 0, 0) }
