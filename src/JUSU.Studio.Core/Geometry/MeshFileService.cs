@@ -5,7 +5,7 @@ using JUSU.Studio.Core.Scene;
 
 namespace JUSU.Studio.Core.Geometry;
 
-/// <summary>OBJ and STL mesh import/export. Imported geometry is triangulated.</summary>
+/// <summary>OBJ, STL, PLY and GLB mesh interchange. Imported geometry is triangulated.</summary>
 public static class MeshFileService
 {
     private const int MaximumTriangles = 2_000_000;
@@ -34,6 +34,8 @@ public static class MeshFileService
         {
             ".obj" => ParseObj(bytes, Path.GetFileNameWithoutExtension(fileName)),
             ".stl" => [new Scene.SceneObject(Path.GetFileNameWithoutExtension(fileName), ParseStl(bytes))],
+            ".ply" => PlyFileService.Import(bytes, Path.GetFileNameWithoutExtension(fileName)),
+            ".glb" => GlbFileService.Import(bytes, Path.GetFileNameWithoutExtension(fileName)),
             _ => throw new NotSupportedException($"Unsupported mesh format: {extension}")
         };
     }
@@ -66,6 +68,9 @@ public static class MeshFileService
 
     public static Task ExportGlbAsync(Stream destination, IReadOnlyList<SceneObject> objects, CancellationToken cancellationToken = default) =>
         GlbFileService.ExportAsync(destination, objects, cancellationToken);
+
+    public static Task ExportPlyAsync(Stream destination, IReadOnlyList<SceneObject> objects, CancellationToken cancellationToken = default) =>
+        PlyFileService.ExportAsync(destination, objects, cancellationToken);
 
     public static async Task ExportStlAsync(Stream destination,
         IReadOnlyList<Scene.SceneObject> objects, CancellationToken cancellationToken = default)
