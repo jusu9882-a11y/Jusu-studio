@@ -200,9 +200,17 @@ public sealed class GlViewportControl : OpenGlControlBase
             if (parent is null || parent.IsHidden && child.IsHidden) return false;
             if (parent.IsLocked) return false;
         }
+        var preview = _sceneObjects.Select(item => new SceneObject(item.Name, item.Mesh, item.Id)
+        {
+            ParentId = item.ParentId,
+            Transform = item.Transform,
+            GroupName = item.GroupName,
+            IsHidden = item.IsHidden,
+            IsLocked = item.IsLocked
+        }).ToList();
         try
         {
-            SceneHierarchyService.SetParent(_sceneObjects, child.Id, parentId, preserveWorldTransform: true);
+            SceneHierarchyService.SetParent(preview, child.Id, parentId, preserveWorldTransform: true);
         }
         catch (InvalidOperationException)
         {
@@ -806,7 +814,7 @@ public sealed class GlViewportControl : OpenGlControlBase
         {
             if (index < 0 || index >= _sceneObjects.Count) continue;
             var item = _sceneObjects[index];
-            var matrix = item.Transform.ToMatrix();
+            var matrix = worldMatrices[item.Id];
             foreach (var vertex in item.Mesh.Vertices)
             {
                 var world = Vector3.Transform(vertex, matrix);
@@ -825,12 +833,13 @@ public sealed class GlViewportControl : OpenGlControlBase
     {
         if (_sceneObjects.Count == 0) return false;
 
+        var worldMatrices = SceneHierarchyService.GetWorldMatrices(_sceneObjects);
         var hasVertex = false;
         var minimum = new Vector3(float.PositiveInfinity);
         var maximum = new Vector3(float.NegativeInfinity);
         foreach (var item in _sceneObjects)
         {
-            var matrix = item.Transform.ToMatrix();
+            var matrix = worldMatrices[item.Id];
             foreach (var vertex in item.Mesh.Vertices)
             {
                 var world = Vector3.Transform(vertex, matrix);
@@ -847,7 +856,7 @@ public sealed class GlViewportControl : OpenGlControlBase
         var radius = 0f;
         foreach (var item in _sceneObjects)
         {
-            var matrix = item.Transform.ToMatrix();
+            var matrix = worldMatrices[item.Id];
             foreach (var vertex in item.Mesh.Vertices)
             {
                 var world = Vector3.Transform(vertex, matrix);
@@ -1413,6 +1422,7 @@ public sealed class GlViewportControl : OpenGlControlBase
         var rayDirection = InverseCameraRotation(cameraDirection);
         var rayOrigin = _camera.Target + InverseCameraRotation(new Vector3(0f, 0f, -_camera.Distance));
 
+        var worldMatrices = SceneHierarchyService.GetWorldMatrices(_sceneObjects);
         var nearestDistance = float.PositiveInfinity;
         var found = false;
 
@@ -1420,7 +1430,7 @@ public sealed class GlViewportControl : OpenGlControlBase
         {
             if (item.IsHidden) continue;
 
-            var matrix = item.Transform.ToMatrix();
+            var matrix = worldMatrices[item.Id];
             var vertices = item.Mesh.Vertices;
             for (var index = 0; index + 2 < vertices.Count; index += 3)
             {
@@ -1859,11 +1869,12 @@ public sealed class GlViewportControl : OpenGlControlBase
             .ToHashSet(StringComparer.Ordinal);
         _collapsedGroups.IntersectWith(activeGroups);
 
+        var worldMatrices = SceneHierarchyService.GetWorldMatrices(_sceneObjects);
         var data = new List<float>();
         for (var i = 0; i < _sceneObjects.Count; i++)
         {
             var item = _sceneObjects[i];
-            var matrix = item.Transform.ToMatrix();
+            var matrix = worldMatrices[item.Id];
             if (item.IsHidden) continue;
             var selected = _selectedObjectIndices.Contains(i);
             foreach (var vertex in item.Mesh.Vertices)
