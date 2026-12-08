@@ -975,6 +975,21 @@ public partial class MainWindow : Window
     private void BooleanIntersect_Click(object? sender, RoutedEventArgs e) =>
         RunCadEdit(() => Viewport.ApplyBooleanToSelection("Intersect"));
 
+    private void MoveVertices_Click(object? sender, RoutedEventArgs e)
+    {
+        RunCadEdit(() => Viewport.MoveSelectedVertices(ParseIndices(CadVertexIndicesInput.Text),
+            new System.Numerics.Vector3(
+                ParseFiniteFloat(CadVertexOffsetXInput.Text, "Vertex ΔX"),
+                ParseFiniteFloat(CadVertexOffsetYInput.Text, "Vertex ΔY"),
+                ParseFiniteFloat(CadVertexOffsetZInput.Text, "Vertex ΔZ"))));
+    }
+
+    private void ScaleVertices_Click(object? sender, RoutedEventArgs e)
+    {
+        RunCadEdit(() => Viewport.ScaleSelectedVertices(ParseIndices(CadVertexIndicesInput.Text),
+            ParseFiniteFloat(CadVertexScaleInput.Text, "Vertex scale factor")));
+    }
+
     private void RunCadEdit(Func<string> edit)
     {
         try
