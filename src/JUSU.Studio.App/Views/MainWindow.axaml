@@ -114,6 +114,7 @@
                   <ComboBox x:Name="ParentObjectSelector" ItemsSource="{Binding ParentObjectNames}" SelectedItem="{Binding SelectedParentObjectName, Mode=TwoWay}" />
                   <Button Content="Parent Selected Under This Object" Click="SetParent_Click" />
                   <Button Content="Remove Parent (Keep World Transform)" Click="Unparent_Click" />
+                  <Button Content="Collapse / Expand Selected Branch" Click="ToggleHierarchyBranch_Click" />
                   <Grid ColumnDefinitions="*,*" ColumnSpacing="6">
                     <Button Content="Hide Group" Click="HideGroup_Click" />
                     <Button Grid.Column="1" Content="Show Group" Click="ShowGroup_Click" />
