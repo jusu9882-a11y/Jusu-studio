@@ -33,6 +33,10 @@ public partial class MainWindow : Window
     {
         Patterns = ["*.ply"]
     };
+    private static readonly FilePickerFileType ThreeMfExportFileType = new("3D Manufacturing Format")
+    {
+        Patterns = ["*.3mf"]
+    };
     private static readonly FilePickerFileType GCodeFileType = new("G-code")
     {
         Patterns = ["*.gcode", "*.gco"]
