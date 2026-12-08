@@ -339,6 +339,7 @@ public sealed class GlViewportControl : OpenGlControlBase
     public bool SelectedGroupIsHidden => HasSelection && !string.IsNullOrWhiteSpace(SelectedGroupName) && _sceneObjects.Where(item => item.GroupName == SelectedGroupName).All(item => item.IsHidden);
     public bool SelectedGroupIsLocked => HasSelection && !string.IsNullOrWhiteSpace(SelectedGroupName) && _sceneObjects.Where(item => item.GroupName == SelectedGroupName).All(item => item.IsLocked);
     public SceneTransform? SelectedTransform => HasSelection ? _sceneObjects[_selectedObjectIndex].Transform : null;
+    public Guid? SelectedObjectId => HasSelection ? _sceneObjects[_selectedObjectIndex].Id : null;
     public event EventHandler? SceneChanged;
     private int _yawLocation;
     private int _pitchLocation;
@@ -760,7 +761,9 @@ public sealed class GlViewportControl : OpenGlControlBase
             return axis switch { 0 => frame.XAxis, 1 => frame.YAxis, _ => frame.ZAxis };
         }
         if (!HasSelection) return basis;
-        return CoordinateSystemService.LocalDirectionToWorld(basis, _sceneObjects[_selectedObjectIndex].Transform);
+        var world = SceneHierarchyService.GetWorldMatrix(_sceneObjects, _sceneObjects[_selectedObjectIndex].Id);
+        var direction = Vector3.TransformNormal(basis, world);
+        return direction.LengthSquared() > 1e-12f ? Vector3.Normalize(direction) : basis;
     }
 
     public void SetGizmoMode(string mode)
@@ -1077,6 +1080,24 @@ public sealed class GlViewportControl : OpenGlControlBase
             throw new ArgumentOutOfRangeException(nameof(transform), "Transform values must be finite and scale must be greater than 0 and no more than 20.");
         SaveUndoState();
         _sceneObjects[_selectedObjectIndex].Transform = transform;
+        RebuildSceneMesh();
+    }
+
+    public void SetSelectedWorldTransform(SceneTransform transform)
+    {
+        ArgumentNullException.ThrowIfNull(transform);
+        if (!HasSelection || _sceneObjects[_selectedObjectIndex].IsLocked) return;
+        if (!IsFinite(transform.Position) || !IsFinite(transform.RotationDegrees) || !IsFinite(transform.Scale) ||
+            transform.Scale.X <= 0 || transform.Scale.Y <= 0 || transform.Scale.Z <= 0 ||
+            transform.Scale.X > 20 || transform.Scale.Y > 20 || transform.Scale.Z > 20)
+            throw new ArgumentOutOfRangeException(nameof(transform), "Transform values must be finite and scale must be greater than 0 and no more than 20.");
+        var preview = _sceneObjects.Select(item => new SceneObject(item.Name, item.Mesh, item.Id)
+        {
+            ParentId = item.ParentId, Transform = item.Transform
+        }).ToList();
+        SceneHierarchyService.SetWorldTransform(preview, _sceneObjects[_selectedObjectIndex].Id, transform);
+        SaveUndoState();
+        SceneHierarchyService.SetWorldTransform(_sceneObjects, _sceneObjects[_selectedObjectIndex].Id, transform);
         RebuildSceneMesh();
     }
 
