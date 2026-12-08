@@ -1380,6 +1380,48 @@ public sealed class GlViewportControl : OpenGlControlBase
         return $"Topology warnings · {string.Join("; ", details)}{remaining}";
     }
 
+    public string ExtrudeSelectedFaces(IEnumerable<int> faceIndices, float distance)
+    {
+        if (!HasSelection || _selectedObjectIndices.Count != 1) return "Select exactly one mesh object.";
+        var index = _selectedObjectIndex;
+        if (SceneHierarchyService.IsEffectivelyLocked(_sceneObjects, _sceneObjects[index].Id))
+            return "Extrusion blocked: unlock the selected object and its parents first.";
+        var edited = MeshEditingService.ExtrudeFaces(_sceneObjects[index].Mesh, faceIndices, distance);
+        SaveUndoState();
+        _sceneObjects[index].Mesh = edited;
+        RebuildSceneMesh();
+        SceneChanged?.Invoke(this, EventArgs.Empty);
+        return $"Extruded selected face(s) on {_sceneObjects[index].Name}. Undo is available.";
+    }
+
+    public string InsetSelectedFaces(IEnumerable<int> faceIndices, float amount)
+    {
+        if (!HasSelection || _selectedObjectIndices.Count != 1) return "Select exactly one mesh object.";
+        var index = _selectedObjectIndex;
+        if (SceneHierarchyService.IsEffectivelyLocked(_sceneObjects, _sceneObjects[index].Id))
+            return "Inset blocked: unlock the selected object and its parents first.";
+        var edited = MeshEditingService.InsetFaces(_sceneObjects[index].Mesh, faceIndices, amount);
+        SaveUndoState();
+        _sceneObjects[index].Mesh = edited;
+        RebuildSceneMesh();
+        SceneChanged?.Invoke(this, EventArgs.Empty);
+        return $"Inset selected face(s) on {_sceneObjects[index].Name}. Undo is available.";
+    }
+
+    public string BevelSelectedEdges(IEnumerable<int> edgeIndices, float width)
+    {
+        if (!HasSelection || _selectedObjectIndices.Count != 1) return "Select exactly one mesh object.";
+        var index = _selectedObjectIndex;
+        if (SceneHierarchyService.IsEffectivelyLocked(_sceneObjects, _sceneObjects[index].Id))
+            return "Bevel blocked: unlock the selected object and its parents first.";
+        var edited = MeshBevelService.BevelEdges(_sceneObjects[index].Mesh, edgeIndices, width);
+        SaveUndoState();
+        _sceneObjects[index].Mesh = edited;
+        RebuildSceneMesh();
+        SceneChanged?.Invoke(this, EventArgs.Empty);
+        return $"Beveled selected edge(s) on {_sceneObjects[index].Name}. Undo is available.";
+    }
+
     public string RepairSelectedMeshes()
     {
         if (!HasSelection) return "Select one or more objects to repair.";
