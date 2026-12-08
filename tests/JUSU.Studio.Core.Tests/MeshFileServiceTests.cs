@@ -71,6 +71,28 @@ public sealed class MeshFileServiceTests
     }
 
     [Fact]
+    public async Task ExportObjAsync_UsesParentComposedWorldTransform()
+    {
+        var parent = new SceneObject("Parent", new MeshData("Parent",
+            [Vector3.Zero, Vector3.UnitX, Vector3.UnitY]))
+        {
+            Transform = new SceneTransform { Position = new Vector3(10, 0, 0) }
+        };
+        var child = CreateTriangle();
+        child.ParentId = parent.Id;
+        child.Transform = new SceneTransform { Position = new Vector3(2, 0, 0) };
+        await using var destination = new MemoryStream();
+
+        await MeshFileService.ExportObjAsync(destination, [parent, child]);
+        destination.Position = 0;
+        using var reader = new StreamReader(destination);
+        var output = await reader.ReadToEndAsync();
+
+        Assert.Contains("v 12 0 0", output);
+        Assert.Contains("v 13 0 0", output);
+    }
+
+    [Fact]
     public async Task ExportStlAsync_WritesValidSingleTriangleBinaryLayout()
     {
         await using var destination = new MemoryStream();
