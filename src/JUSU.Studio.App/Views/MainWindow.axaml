@@ -108,6 +108,12 @@
                   <Button Content="Duplicate Entire Group" Click="DuplicateGroup_Click" />
                   <Button Content="Rename Selected Group" Click="RenameGroup_Click" />
                   <Button Content="Ungroup Selection" Click="Ungroup_Click" />
+                  <Separator Margin="0,6" />
+                  <TextBlock Text="PARENT / CHILD HIERARCHY" Foreground="#AAB3C5" FontSize="11" FontWeight="Bold" />
+                  <TextBlock Text="Choose a parent for the selected object. Reparenting preserves its current world position and orientation." Foreground="#7E899D" FontSize="10" TextWrapping="Wrap" />
+                  <ComboBox x:Name="ParentObjectSelector" ItemsSource="{Binding ParentObjectNames}" SelectedItem="{Binding SelectedParentObjectName, Mode=TwoWay}" PlaceholderText="Choose parent object" />
+                  <Button Content="Parent Selected Under This Object" Click="SetParent_Click" />
+                  <Button Content="Remove Parent (Keep World Transform)" Click="Unparent_Click" />
                   <Grid ColumnDefinitions="*,*" ColumnSpacing="6">
                     <Button Content="Hide Group" Click="HideGroup_Click" />
                     <Button Grid.Column="1" Content="Show Group" Click="ShowGroup_Click" />
