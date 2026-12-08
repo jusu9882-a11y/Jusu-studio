@@ -64,25 +64,34 @@ public static class SceneHierarchyService
         return result;
     }
 
+    public static IReadOnlySet<Guid> GetEffectivelyHiddenIds(IReadOnlyList<SceneObject> objects) =>
+        GetInheritedFlagIds(objects, item => item.IsHidden);
+
+    public static IReadOnlySet<Guid> GetEffectivelyLockedIds(IReadOnlyList<SceneObject> objects) =>
+        GetInheritedFlagIds(objects, item => item.IsLocked);
+
     public static bool IsEffectivelyHidden(IReadOnlyList<SceneObject> objects, Guid objectId) =>
-        HasInheritedFlag(objects, objectId, item => item.IsHidden);
+        GetEffectivelyHiddenIds(objects).Contains(objectId);
 
     public static bool IsEffectivelyLocked(IReadOnlyList<SceneObject> objects, Guid objectId) =>
-        HasInheritedFlag(objects, objectId, item => item.IsLocked);
+        GetEffectivelyLockedIds(objects).Contains(objectId);
 
-    private static bool HasInheritedFlag(IReadOnlyList<SceneObject> objects, Guid objectId, Func<SceneObject, bool> predicate)
+    private static IReadOnlySet<Guid> GetInheritedFlagIds(
+        IReadOnlyList<SceneObject> objects, Func<SceneObject, bool> predicate)
     {
         ArgumentNullException.ThrowIfNull(objects);
         Validate(objects);
         var byId = objects.ToDictionary(item => item.Id);
-        if (!byId.TryGetValue(objectId, out var current))
-            throw new KeyNotFoundException($"Scene object '{objectId}' was not found.");
-        while (true)
+        var cache = new Dictionary<Guid, bool>();
+        bool Resolve(SceneObject item)
         {
-            if (predicate(current)) return true;
-            if (current.ParentId is not { } parentId) return false;
-            current = byId[parentId];
+            if (cache.TryGetValue(item.Id, out var inherited)) return inherited;
+            inherited = predicate(item) || item.ParentId is { } parentId && Resolve(byId[parentId]);
+            cache[item.Id] = inherited;
+            return inherited;
         }
+        foreach (var item in objects) Resolve(item);
+        return cache.Where(pair => pair.Value).Select(pair => pair.Key).ToHashSet();
     }
 
     public static Matrix4x4 GetWorldMatrix(IReadOnlyList<SceneObject> objects, Guid objectId)
