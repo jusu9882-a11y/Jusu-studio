@@ -590,6 +590,15 @@ public partial class MainWindow : Window
         RefreshObjectSelector();
     }
 
+    private void ToggleHierarchyBranch_Click(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is not MainWindowViewModel vm) return;
+        vm.ProjectStatus = Viewport.ToggleSelectedHierarchyBranch()
+            ? "Selected hierarchy branch expanded or collapsed."
+            : "Select a parent object that contains child objects.";
+        RefreshObjectSelector();
+    }
+
     private void HideGroup_Click(object? sender, RoutedEventArgs e) => SetGroupVisibility(true);
     private void ShowGroup_Click(object? sender, RoutedEventArgs e) => SetGroupVisibility(false);
     private void LockGroup_Click(object? sender, RoutedEventArgs e) => SetGroupLock(true);
