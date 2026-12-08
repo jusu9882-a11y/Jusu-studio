@@ -312,6 +312,66 @@ public partial class MainWindow : Window
         }
     }
 
+    private void ApplyExactDimensions_Click(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is not MainWindowViewModel vm) return;
+        if (!TryVector(vm.DimensionX, vm.DimensionY, vm.DimensionZ, "Dimensions", out var dimensions, out var error))
+        {
+            vm.ProjectStatus = error;
+            return;
+        }
+        try
+        {
+            Viewport.SetSelectedDimensions(dimensions);
+            vm.ProjectStatus = $"Exact local dimensions applied: {dimensions.X:0.###} × {dimensions.Y:0.###} × {dimensions.Z:0.###} {UnitSuffix(Viewport.SceneUnit)}.";
+        }
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+        {
+            vm.ProjectStatus = ex.Message;
+        }
+    }
+
+    private void AlignSelectedBounds_Click(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is not MainWindowViewModel vm) return;
+        if (!Enum.TryParse<EngineeringAxis>(vm.SelectedAlignmentAxis, out var axis) ||
+            !Enum.TryParse<BoundsAnchor>(vm.SelectedMovingAnchor, out var movingAnchor) ||
+            !Enum.TryParse<BoundsAnchor>(vm.SelectedReferenceAnchor, out var referenceAnchor))
+        {
+            vm.ProjectStatus = "Choose a valid alignment axis and bounds anchors.";
+            return;
+        }
+        try
+        {
+            Viewport.AlignSelectedBounds(axis, movingAnchor, referenceAnchor);
+            vm.ProjectStatus = $"Aligned active object {movingAnchor} to reference object {referenceAnchor} on {axis}.";
+        }
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+        {
+            vm.ProjectStatus = ex.Message;
+        }
+    }
+
+    private void SnapSelectedPosition_Click(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is not MainWindowViewModel vm) return;
+        if (!float.TryParse(vm.SelectedGridSnapIncrement, NumberStyles.Float, CultureInfo.InvariantCulture, out var increment) ||
+            !float.IsFinite(increment) || increment <= 0)
+        {
+            vm.ProjectStatus = "Grid increment must be a positive finite number.";
+            return;
+        }
+        try
+        {
+            Viewport.SnapSelectedPosition(increment);
+            vm.ProjectStatus = $"Selected object position snapped to {increment:0.###} {UnitSuffix(Viewport.SceneUnit)} grid.";
+        }
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+        {
+            vm.ProjectStatus = ex.Message;
+        }
+    }
+
     private void AlignSelectionToPlane_Click(object? sender, RoutedEventArgs e)
     {
         if (DataContext is not MainWindowViewModel vm) return;
