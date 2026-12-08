@@ -63,10 +63,7 @@
           <Button Content="Rotate Gizmo" CommandParameter="Rotate" Click="GizmoMode_Click" />
           <Button Content="Scale Gizmo" CommandParameter="Scale" Click="GizmoMode_Click" />
           <TextBlock Text="Transform space" VerticalAlignment="Center" />
-          <ComboBox x:Name="TransformSpaceSelector" Width="100" SelectedIndex="0" SelectionChanged="TransformSpace_SelectionChanged">
-            <ComboBoxItem Content="World" />
-            <ComboBoxItem Content="Local" />
-          </ComboBox>
+          <ComboBox x:Name="TransformSpaceSelector" Width="100" ItemsSource="{Binding TransformSpaces}" SelectedItem="{Binding SelectedTransformSpace, Mode=TwoWay}" SelectionChanged="TransformSpace_SelectionChanged" />
           <Button Content="Frame Selected" Click="FrameSelected_Click" />
           <Button Content="Frame Selection" Click="FrameSelection_Click" />
           <Button Content="Frame All" Click="FrameAll_Click" />
@@ -122,7 +119,7 @@
                   <Separator Margin="0,6" />
                   <TextBlock Text="TRANSFORM INSPECTOR" Foreground="#AAB3C5" FontSize="11" FontWeight="Bold" />
                   <TextBlock Text="Transform coordinates" Foreground="#929DB2" FontSize="10" />
-                  <ComboBox ItemsSource="{Binding TransformSpaces}" SelectedItem="{Binding SelectedTransformSpace, Mode=TwoWay}" x:Name="InspectorTransformSpaceSelector" SelectionChanged="InspectorTransformSpace_SelectionChanged" />
+                  <ComboBox ItemsSource="{Binding TransformSpaces}" SelectedItem="{Binding SelectedTransformSpace, Mode=TwoWay}" x:Name="InspectorTransformSpaceSelector" SelectionChanged="TransformSpace_SelectionChanged" />
                   <TextBlock Text="Position components use the selected world or object-local axes. Rotation remains Euler angles; scale remains object-relative." Foreground="#7E899D" FontSize="10" TextWrapping="Wrap" />
                   <TextBlock Text="Position · X / Y / Z (selected axes)" Foreground="#929DB2" FontSize="10" />
                   <Grid ColumnDefinitions="*,*,*" ColumnSpacing="5">
