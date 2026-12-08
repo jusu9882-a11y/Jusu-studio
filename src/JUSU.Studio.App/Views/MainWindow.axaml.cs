@@ -63,6 +63,8 @@ public partial class MainWindow : Window
             vm.SelectedGridSnapIncrement = Viewport.GridSnapIncrement.ToString("0.###", CultureInfo.InvariantCulture);
             vm.WorkPlaneNames = Viewport.WorkPlanes.Select(item => item.Name).ToArray();
             vm.SelectedWorkPlaneName = Viewport.ActiveWorkPlane?.Name ?? Viewport.WorkPlanes.FirstOrDefault()?.Name ?? string.Empty;
+            vm.ParentObjectNames = Viewport.ParentObjectNames.ToArray();
+            vm.SelectedParentObjectName = Viewport.SelectedParentName ?? string.Empty;
         }
         var names = Viewport.ObjectNames;
         ObjectSelector.ItemsSource = names;
@@ -83,23 +85,26 @@ public partial class MainWindow : Window
         vm.SelectedObjectName = Viewport.SelectedObjectName ?? string.Empty;
         if (!string.IsNullOrWhiteSpace(Viewport.SelectedGroupName))
             vm.GroupName = Viewport.SelectedGroupName;
-        if (Viewport.SelectedTransform is not { } transform) return;
+        if (Viewport.SelectedTransform is not { } transform || Viewport.SelectedObjectId is not { } selectedId) return;
+        var worldTransform = SceneHierarchyService.GetWorldTransform(Viewport.SceneObjects, selectedId);
         var inspectorPosition = vm.SelectedTransformSpace switch
         {
-            "Local" => CoordinateSystemService.WorldDirectionToLocal(transform.Position, transform),
+            "Local" => transform.Position,
             "Work Plane" when Viewport.ActiveWorkPlane is { } workPlane =>
-                CoordinateFrameService.WorldPointToLocal(transform.Position, CoordinateFrameService.FromWorkPlane(workPlane)),
-            _ => transform.Position
+                CoordinateFrameService.WorldPointToLocal(worldTransform.Position, CoordinateFrameService.FromWorkPlane(workPlane)),
+            _ => worldTransform.Position
         };
+        var inspectorRotation = vm.SelectedTransformSpace == "Local" ? transform.RotationDegrees : worldTransform.RotationDegrees;
+        var inspectorScale = vm.SelectedTransformSpace == "Local" ? transform.Scale : worldTransform.Scale;
         vm.PositionX = inspectorPosition.X.ToString("0.###", CultureInfo.InvariantCulture);
         vm.PositionY = inspectorPosition.Y.ToString("0.###", CultureInfo.InvariantCulture);
         vm.PositionZ = inspectorPosition.Z.ToString("0.###", CultureInfo.InvariantCulture);
-        vm.RotationX = transform.RotationDegrees.X.ToString("0.###", CultureInfo.InvariantCulture);
-        vm.RotationY = transform.RotationDegrees.Y.ToString("0.###", CultureInfo.InvariantCulture);
-        vm.RotationZ = transform.RotationDegrees.Z.ToString("0.###", CultureInfo.InvariantCulture);
-        vm.ScaleX = transform.Scale.X.ToString("0.###", CultureInfo.InvariantCulture);
-        vm.ScaleY = transform.Scale.Y.ToString("0.###", CultureInfo.InvariantCulture);
-        vm.ScaleZ = transform.Scale.Z.ToString("0.###", CultureInfo.InvariantCulture);
+        vm.RotationX = inspectorRotation.X.ToString("0.###", CultureInfo.InvariantCulture);
+        vm.RotationY = inspectorRotation.Y.ToString("0.###", CultureInfo.InvariantCulture);
+        vm.RotationZ = inspectorRotation.Z.ToString("0.###", CultureInfo.InvariantCulture);
+        vm.ScaleX = inspectorScale.X.ToString("0.###", CultureInfo.InvariantCulture);
+        vm.ScaleY = inspectorScale.Y.ToString("0.###", CultureInfo.InvariantCulture);
+        vm.ScaleZ = inspectorScale.Z.ToString("0.###", CultureInfo.InvariantCulture);
     }
 
 
@@ -553,6 +558,26 @@ public partial class MainWindow : Window
     {
         if (DataContext is not MainWindowViewModel vm) return;
         vm.ProjectStatus = Viewport.UngroupSelection() ? "Group removed; objects retained." : "Select a grouped object first.";
+        RefreshObjectSelector();
+    }
+
+    private void SetParent_Click(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is not MainWindowViewModel vm) return;
+        var parent = Viewport.SceneObjects.FirstOrDefault(item =>
+            string.Equals(item.Name, vm.SelectedParentObjectName, StringComparison.Ordinal));
+        vm.ProjectStatus = parent is not null && Viewport.SetSelectedParent(parent.Id)
+            ? $"'{Viewport.SelectedObjectName}' is now parented under '{parent.Name}'. Its world transform was preserved."
+            : "Could not set the selected parent. Check selection, locks, and hierarchy cycles.";
+        RefreshObjectSelector();
+    }
+
+    private void Unparent_Click(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is not MainWindowViewModel vm) return;
+        vm.ProjectStatus = Viewport.SetSelectedParent(null)
+            ? "Parent removed. The object's world transform was preserved."
+            : "Select one unlocked child object to remove its parent.";
         RefreshObjectSelector();
     }
 
