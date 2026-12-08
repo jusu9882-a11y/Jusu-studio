@@ -853,7 +853,8 @@ public partial class MainWindow : Window
     private async void ExportObj_Click(object? sender, RoutedEventArgs e) => await ExportMeshAsync(ObjExportFileType, true);
     private async void ExportStl_Click(object? sender, RoutedEventArgs e) => await ExportMeshAsync(StlExportFileType, false);
     private async void ExportGlb_Click(object? sender, RoutedEventArgs e) => await ExportGlbAsync();
-    private async void ExportPly_Click(object? sender, RoutedEventArgs e) => await ExportPlyAsync();\n    private async void ExportThreeMf_Click(object? sender, RoutedEventArgs e) => await ExportThreeMfAsync();
+    private async void ExportPly_Click(object? sender, RoutedEventArgs e) => await ExportPlyAsync();
+    private async void ExportThreeMf_Click(object? sender, RoutedEventArgs e) => await ExportThreeMfAsync();
     private async void SliceGCode_Click(object? sender, RoutedEventArgs e) => await SliceGCodeAsync();
 
     private void PreviewSlice_Click(object? sender, RoutedEventArgs e)
