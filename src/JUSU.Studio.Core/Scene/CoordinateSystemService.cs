@@ -6,7 +6,8 @@ namespace JUSU.Studio.Core.Scene;
 public enum TransformSpace
 {
     World,
-    Local
+    Local,
+    WorkPlane
 }
 
 /// <summary>Converts points and directions between an object frame and the project world frame.</summary>
