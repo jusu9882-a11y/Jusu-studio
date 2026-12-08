@@ -1119,17 +1119,19 @@ public sealed class GlViewportControl : OpenGlControlBase
         ArgumentNullException.ThrowIfNull(desired);
         if (!HasSelection) return false;
 
-        var targets = GetGizmoTargetIndices();
-        if (targets.Length == 0 || targets.Any(index => SceneHierarchyService.IsEffectivelyLocked(_sceneObjects, _sceneObjects[index].Id)))
+        var targets = GetTopLevelTransformTargets();
+        var lockedIds = SceneHierarchyService.GetEffectivelyLockedIds(_sceneObjects);
+        if (targets.Length == 0 || targets.Any(index => lockedIds.Contains(_sceneObjects[index].Id)))
             return false;
         if (!IsFinite(desired.Position) || !IsFinite(desired.RotationDegrees) || !IsFinite(desired.Scale) ||
             desired.Scale.X <= 0 || desired.Scale.Y <= 0 || desired.Scale.Z <= 0 ||
             desired.Scale.X > 20 || desired.Scale.Y > 20 || desired.Scale.Z > 20)
             throw new ArgumentOutOfRangeException(nameof(desired), "Transform values must be finite and scale must be greater than 0 and no more than 20.");
 
-        var anchor = _sceneObjects[_selectedObjectIndex].Transform;
+        var anchor = SceneHierarchyService.GetWorldTransform(_sceneObjects, _sceneObjects[_selectedObjectIndex].Id);
         var ratio = desired.Scale / anchor.Scale;
-        var starts = targets.ToDictionary(index => index, index => _sceneObjects[index].Transform);
+        var starts = targets.ToDictionary(index => index,
+            index => SceneHierarchyService.GetWorldTransform(_sceneObjects, _sceneObjects[index].Id));
         if (starts.Values.Any(start =>
         {
             var nextScale = start.Scale * ratio;
@@ -1144,16 +1146,14 @@ public sealed class GlViewportControl : OpenGlControlBase
         foreach (var (index, start) in starts)
         {
             var relative = start.Position - anchor.Position;
-            var nextPosition = desired.Position + Vector3.Transform(relative * ratio, deltaRotation);
-            var nextRotation = index == _selectedObjectIndex
-                ? desired.RotationDegrees
-                : start.RotationDegrees + (desired.RotationDegrees - anchor.RotationDegrees);
-            _sceneObjects[index].Transform = new SceneTransform
+            var nextWorld = new SceneTransform
             {
-                Position = nextPosition,
-                RotationDegrees = nextRotation,
+                Position = desired.Position + Vector3.Transform(relative * ratio, deltaRotation),
+                RotationDegrees = start.RotationDegrees + (desired.RotationDegrees - anchor.RotationDegrees),
                 Scale = start.Scale * ratio
             };
+            if (index == _selectedObjectIndex) nextWorld = desired;
+            SceneHierarchyService.SetWorldTransform(_sceneObjects, _sceneObjects[index].Id, nextWorld);
         }
 
         RebuildSceneMesh();
@@ -1617,9 +1617,11 @@ public sealed class GlViewportControl : OpenGlControlBase
         return targets.OrderBy(index => index).ToArray();
     }
 
-    private int[] GetTopLevelTransformTargets()
+    private int[] GetTopLevelTransformTargets() => FilterTopLevelTransformTargets(GetGizmoTargetIndices());
+
+    private int[] FilterTopLevelTransformTargets(IEnumerable<int> targetIndices)
     {
-        var targets = GetGizmoTargetIndices();
+        var targets = targetIndices.Distinct().ToArray();
         var targetIds = targets.Select(index => _sceneObjects[index].Id).ToHashSet();
         return targets.Where(index =>
         {
