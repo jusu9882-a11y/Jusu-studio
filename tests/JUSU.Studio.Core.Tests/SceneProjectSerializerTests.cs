@@ -120,6 +120,38 @@ public sealed class SceneProjectSerializerTests
     }
 
     [Fact]
+    public async Task SaveAndLoadProjectAsync_PreservesObjectIdsAndParentLinks()
+    {
+        var parent = CreateObject();
+        var child = CreateObject();
+        child.Name = "Child";
+        child.ParentId = parent.Id;
+        await using var stream = new MemoryStream();
+
+        await SceneProjectSerializer.SaveAsync(stream, [parent, child]);
+        stream.Position = 0;
+        var loaded = await SceneProjectSerializer.LoadProjectAsync(stream);
+
+        Assert.Equal(parent.Id, loaded.Objects[0].Id);
+        Assert.Equal(parent.Id, loaded.Objects[1].ParentId);
+        Assert.Equal(loaded.Objects[0].Id, loaded.Objects[1].ParentId);
+    }
+
+    [Fact]
+    public async Task SaveAsync_RejectsHierarchyCyclesBeforeWriting()
+    {
+        var parent = CreateObject();
+        var child = CreateObject();
+        parent.ParentId = child.Id;
+        child.ParentId = parent.Id;
+        await using var stream = new MemoryStream();
+
+        await Assert.ThrowsAsync<ArgumentException>(() =>
+            SceneProjectSerializer.SaveAsync(stream, [parent, child]));
+        Assert.Equal(0, stream.Length);
+    }
+
+    [Fact]
     public void ValidateWorkPlanes_RejectsDuplicateIdsAndMissingActivePlane()
     {
         var first = new ConstructionWorkPlane("same", "Front", Vector3.Zero, Vector3.UnitZ);
