@@ -107,6 +107,8 @@ jobs:
           java-version: 17
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
+      - name: Install Android API 34 platform
+        run: sdkmanager "platforms;android-34" "build-tools;34.0.0"
       - name: Install .NET Android workload
         run: dotnet workload install android
       - name: Publish installable Android preview APK
@@ -114,7 +116,7 @@ jobs:
       - name: Locate and stage APK
         shell: bash
         run: |
-          apk="$(find src/JUSU.Studio.Android/bin/Debug/net8.0-android34.0 -type f -name '*Signed.apk' -o -name '*.apk' | head -n 1)"
+          apk="$(find src/JUSU.Studio.Android/bin/Debug/net8.0-android34.0 -type f \\( -name '*Signed.apk' -o -name '*.apk' \\) | head -n 1)"
           test -n "$apk"
           mkdir -p android-artifact
           cp "$apk" android-artifact/JUSU-Studio-Android-preview.apk
