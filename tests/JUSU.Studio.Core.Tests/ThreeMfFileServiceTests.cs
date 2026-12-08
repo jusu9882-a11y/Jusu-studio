@@ -56,6 +56,26 @@ public sealed class ThreeMfFileServiceTests
     }
 
     [Fact]
+    public void Import_ConvertsDeclaredUnitsToMillimeters()
+    {
+        var bytes = CreateArchive("""
+            <model xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02" unit="inch">
+              <resources><object id="1" type="model" name="InchTriangle">
+                <mesh>
+                  <vertices><vertex x="0" y="0" z="0"/><vertex x="1" y="0" z="0"/><vertex x="0" y="1" z="0"/></vertices>
+                  <triangles><triangle v1="0" v2="1" v3="2"/></triangles>
+                </mesh>
+              </object></resources>
+              <build><item objectid="1"/></build>
+            </model>
+            """);
+
+        var item = Assert.Single(ThreeMfFileService.Import(bytes, "inch"));
+        Assert.Equal(new Vector3(25.4f, 0, 0), item.Mesh.Vertices[1]);
+        Assert.Equal(new Vector3(0, 25.4f, 0), item.Mesh.Vertices[2]);
+    }
+
+    [Fact]
     public void Import_RejectsOutOfRangeTriangleIndex()
     {
         var bytes = CreateArchive("""
