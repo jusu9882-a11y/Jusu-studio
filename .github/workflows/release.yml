@@ -66,6 +66,14 @@ jobs:
           echo "value=$version" >> "$GITHUB_OUTPUT"
       - name: Publish self-contained application
         run: dotnet publish src/JUSU.Studio.App/JUSU.Studio.App.csproj --configuration Release --runtime ${{ matrix.rid }} --self-contained true -p:Version=${{ steps.version.outputs.value }} --output publish
+      - name: Verify published application entry point
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: if (-not (Test-Path "publish/JUSU.Studio.App.exe")) { throw "Windows application executable was not produced." }
+      - name: Verify published application entry point
+        if: runner.os != 'Windows'
+        shell: bash
+        run: test -x publish/JUSU.Studio.App
       - name: Add release documentation
         shell: bash
         run: |
