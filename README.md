@@ -71,3 +71,8 @@ dotnet build JUSU.Studio.sln --configuration Release
 ## License
 
 License to be determined by the project owner.
+
+
+### Professional workspace navigation
+
+The desktop shell provides focused Build, Scene and Print workspaces. Each workspace filters the shared horizontal, scrollable action bar to the relevant project/file, modelling/scene, or slicing/export commands. The active workspace is highlighted in navigation and has a contextual description. This is a workspace-level command filter; the scene hierarchy and inspector remain available alongside the viewport.
