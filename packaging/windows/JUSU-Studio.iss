@@ -13,7 +13,7 @@ DefaultDirName={autopf}\JUSU Studio
 DefaultGroupName=JUSU Studio
 DisableProgramGroupPage=yes
 PrivilegesRequired=admin
-OutputDir=..\\..\\installer-output
+OutputDir=..\..\installer-output
 OutputBaseFilename=JUSU-Studio-Setup-{#MyAppVersion}-win-x64
 ArchitecturesInstallIn64BitMode=x64
 ArchitecturesAllowed=x64
@@ -30,7 +30,7 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 Name: "desktopicon"; Description: "Create a &desktop shortcut"; GroupDescription: "Additional shortcuts:"; Flags: unchecked
 
 [Files]
-Source: "publish\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "..\..\publish\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
 Name: "{group}\JUSU Studio"; Filename: "{app}\{#MyAppExeName}"; WorkingDir: "{app}"
