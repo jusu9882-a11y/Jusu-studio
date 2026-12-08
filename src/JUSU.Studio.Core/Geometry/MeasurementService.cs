@@ -26,11 +26,23 @@ public static class MeasurementService
     public static MeshMeasurement Measure(SceneObject sceneObject)
     {
         ArgumentNullException.ThrowIfNull(sceneObject);
-        var matrix = sceneObject.Transform.ToMatrix();
+        return MeasureWithMatrix(sceneObject, sceneObject.Transform.ToMatrix());
+    }
+
+    public static MeshMeasurement Measure(IReadOnlyList<SceneObject> sceneObjects, Guid objectId)
+    {
+        ArgumentNullException.ThrowIfNull(sceneObjects);
+        var sceneObject = sceneObjects.FirstOrDefault(item => item.Id == objectId)
+            ?? throw new KeyNotFoundException($"Scene object '{objectId}' was not found.");
+        var matrix = SceneHierarchyService.GetWorldMatrix(sceneObjects, objectId);
+        return MeasureWithMatrix(sceneObject, matrix);
+    }
+
+    private static MeshMeasurement MeasureWithMatrix(SceneObject sceneObject, Matrix4x4 matrix)
+    {
         var minimum = new Vector3(float.PositiveInfinity);
         var maximum = new Vector3(float.NegativeInfinity);
         var count = 0;
-
         foreach (var vertex in sceneObject.Mesh.Vertices)
         {
             var world = Vector3.Transform(vertex, matrix);
@@ -40,10 +52,7 @@ public static class MeasurementService
             maximum = Vector3.Max(maximum, world);
             count++;
         }
-
-        if (count == 0)
-            throw new InvalidDataException("Cannot measure an empty mesh.");
-
+        if (count == 0) throw new InvalidDataException("Cannot measure an empty mesh.");
         var dimensions = maximum - minimum;
         return new MeshMeasurement(minimum, maximum, (minimum + maximum) * 0.5f,
             dimensions, dimensions.Length(), count);
