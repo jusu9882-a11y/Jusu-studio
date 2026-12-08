@@ -35,7 +35,7 @@ public static class ThreeMfFileService
         XNamespace ns = ModelNamespace;
         if (root?.Name != ns + "model")
             throw new InvalidDataException("The 3MF model part has an unsupported or missing Core namespace.");
-        var resources = root.Element(ns + "resources")
+        var unitScale = GetUnitScale((string?)root.Attribute("unit"));\n        var resources = root.Element(ns + "resources")
             ?? throw new InvalidDataException("The 3MF model has no resources section.");
         var objectMeshes = new Dictionary<string, (string Name, Vector3[] Vertices)>(StringComparer.Ordinal);
         foreach (var element in resources.Elements(ns + "object"))
@@ -85,7 +85,7 @@ public static class ThreeMfFileService
             if (string.IsNullOrWhiteSpace(objectId) || !objectMeshes.TryGetValue(objectId, out var data))
                 throw new InvalidDataException("A 3MF build item references an unknown object.");
             var transform = ParseTransform((string?)item.Attribute("transform"));
-            var transformed = data.Vertices.Select(v => Vector3.Transform(v, transform)).ToArray();
+            var transformed = data.Vertices.Select(v => Vector3.Transform(v, transform) * unitScale).ToArray();
             var name = data.Name == $"3MF Object {objectId}" ? (defaultName ?? "Imported 3MF") : data.Name;
             result.Add(new SceneObject(name, new MeshData(name, transformed)));
         }
@@ -174,6 +174,17 @@ public static class ThreeMfFileService
         await document.SaveAsync(writer, SaveOptions.None, token);
         await writer.FlushAsync();
     }
+
+    private static float GetUnitScale(string? unit) => unit switch
+    {
+        null or "millimeter" => 1f,
+        "micron" => 0.001f,
+        "centimeter" => 10f,
+        "inch" => 25.4f,
+        "foot" => 304.8f,
+        "meter" => 1000f,
+        _ => throw new NotSupportedException($"3MF unit '{unit}' is not supported.")
+    };
 
     private static int ParseIndex(XElement element, string attribute, int count)
     {
